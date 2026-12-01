@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { entityProperties, newEntityProblems } from '../../src/core/entities';
+import { buildSnapshot } from '../../src/core/snapshot';
+import { category, person, wallet } from './fake';
+
+const snap = buildSnapshot(
+	[
+		wallet('Yucho'),
+		wallet('Rakuten Card', { kind: 'credit', statement_day: 31, payment_day: 27, pay_from: { name: 'Yucho', folder: 'wallets' } }),
+		wallet('Travel fund', { kind: 'goal', goal_amount: 600000, goal_date: '2027-12-31' }),
+		category('Food'),
+		category('Eating out', { parent: { name: 'Food', folder: 'categories' } }),
+		category('Salary', { kind: 'income' }),
+		person('Minh'),
+	],
+	[],
+);
+const currencies = ['JPY', 'VND'];
+const problems = (folder: Parameters<typeof newEntityProblems>[0], name: string, fm: Record<string, string | number | undefined>) =>
+	newEntityProblems(folder, name, fm, snap, currencies).join(' · ');
+
+describe('newEntityProblems', () => {
+	it('a basic JPY wallet with opening balance 152,000 is fine', () => {
+		expect(problems('wallets', 'PayPay', { kind: 'basic', currency: 'JPY', opening_balance: 152000, opening_date: '2026-11-01' })).toBe('');
+	});
+
+	it('names must be new (case-insensitive) and usable as file names', () => {
+		expect(problems('people', 'minh', {})).toMatch(/already/);
+		expect(problems('people', 'A/B', {})).toMatch(/character/);
+		expect(problems('people', '  ', {})).toMatch(/name/i);
+	});
+
+	it('a currency not in settings is refused', () => {
+		expect(problems('wallets', 'Cash USD', { kind: 'basic', currency: 'USD', opening_balance: 0, opening_date: '2026-11-01' })).toMatch(/USD/);
+	});
+
+	it('a credit card needs statement and payment days and a basic pay_from', () => {
+		const card = { kind: 'credit', currency: 'JPY', opening_balance: 0, opening_date: '2026-11-01' };
+		expect(problems('wallets', 'Aeon', card)).toMatch(/statement_day/);
+		expect(problems('wallets', 'Aeon', { ...card, statement_day: 10, payment_day: 2, pay_from: 'Yucho' })).toBe('');
+		expect(problems('wallets', 'Aeon', { ...card, statement_day: 10, payment_day: 2, pay_from: 'Rakuten Card' })).toMatch(/basic/);
+		expect(problems('wallets', 'Aeon', { ...card, statement_day: 10, payment_day: 2, pay_from: 'Nowhere' })).toMatch(/Nowhere/);
+	});
+
+	it('a category parent must be top level and of the same kind', () => {
+		expect(problems('categories', 'Groceries', { kind: 'expense', parent: 'Food', budget: 30000 })).toBe('');
+		expect(problems('categories', 'Snacks', { kind: 'expense', parent: 'Eating out' })).toMatch(/two levels/);
+		expect(problems('categories', 'Bonus', { kind: 'income', parent: 'Food' })).toMatch(/kind|expense/);
+	});
+
+	it('a recurring item must fit its wallet and category', () => {
+		const rent = { mode: 'auto', type: 'expense', wallet: 'Yucho', amount: 85000, category: 'Food', every: 'month', interval: 1, start: '2026-12-27', next: '2026-12-27', id: 'RC-a1b2c3d4e5' };
+		expect(problems('recurring', 'Rent', rent)).toBe('');
+		expect(problems('recurring', 'Rent', { ...rent, category: 'Salary' })).toMatch(/income/);
+		expect(problems('recurring', 'Rent', { ...rent, wallet: 'Travel fund' })).toMatch(/Travel fund/);
+	});
+});
+
+describe('entityProperties', () => {
+	it('wraps link fields, drops empty values, keeps order', () => {
+		expect(entityProperties({ kind: 'expense', parent: 'Food', budget: undefined, icon: '' }, (n) => n)).toEqual([
+			['kind', 'expense'],
+			['parent', { link: 'Food' }],
+		]);
+	});
+});

@@ -102,3 +102,31 @@ describe('Writer review and trash', () => {
 		expect(app.trashed).toEqual([r.path]);
 	});
 });
+
+describe('Writer.createEntity', () => {
+	it('a credit card note with a link to the wallet it is paid from', async () => {
+		const { app, index, writer } = await setup();
+		const r = await writer.createEntity('wallets', 'Rakuten Card', { kind: 'credit', currency: 'JPY', opening_balance: 0, opening_date: '2026-11-01', statement_day: 31, payment_day: 27, pay_from: 'Yucho' });
+		expect(r).toEqual({ ok: true, path: 'Tane/wallets/Rakuten Card.md' });
+		expect(app.fm('Tane/wallets/Rakuten Card.md')).toMatchObject({ kind: 'credit', statement_day: 31, pay_from: '[[Yucho]]' });
+		const s = await index.rebuild();
+		expect(s.problems).toEqual([]);
+		expect(s.wallets['Rakuten Card']?.payFrom).toBe('Yucho');
+	});
+
+	it('a recurring item gets an RC id and next = start', async () => {
+		const { app, index, writer } = await setup();
+		const r = await writer.createEntity('recurring', 'Rent', { mode: 'auto', type: 'expense', wallet: 'Yucho', amount: 85000, category: 'Fees', every: 'month', interval: 1, start: '2026-12-27' });
+		expect(r.ok).toBe(true);
+		expect(app.fm('Tane/recurring/Rent.md')).toMatchObject({ id: expect.stringMatching(/^RC-[a-z0-9]{10}$/), next: '2026-12-27', wallet: '[[Yucho]]' });
+		expect((await index.rebuild()).problems).toEqual([]);
+	});
+
+	it('a duplicate name writes nothing', async () => {
+		const { app, writer } = await setup();
+		const before = app.contents.size;
+		const r = await writer.createEntity('people', 'Minh', {});
+		expect(r.ok).toBe(false);
+		expect(app.contents.size).toBe(before);
+	});
+});

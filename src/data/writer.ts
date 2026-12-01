@@ -1,7 +1,9 @@
 import { type App, normalizePath, TFile } from 'obsidian';
 import { occurrenceAfter } from '../core/calc/recurring';
 import { rateOn } from '../core/fx';
+import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems } from '../core/entities';
 import { newId } from '../core/ids';
+import type { FolderKind } from '../core/parse';
 import { roundTo } from '../core/money';
 import type { Ymd } from '../core/period';
 import { type LinkField, propertyValue, toFrontmatter, transactionProperties } from '../core/serialize';
@@ -170,6 +172,19 @@ export class Writer {
 			await this.app.fileManager.renameFile(file, target);
 		}
 		return { ok: true, path: target };
+	}
+
+	/** New wallet, category, person or recurring note (docs/ui.md § Dashboard). Recurring items get an id and `next = start`. */
+	async createEntity(folder: EntityFolder, name: string, fields: EntityFields): Promise<WriteResult> {
+		const all = folder === 'recurring' ? { id: newId('RC'), ...fields, next: fields.start } : fields;
+		const problems = newEntityProblems(folder, name, all, this.snapshot(), this.settings().currencies.map((c) => c.code));
+		const path = normalizePath(`${this.paths[folder]}/${name.trim()}.md`);
+		if (this.app.vault.getAbstractFileByPath(path)) problems.push(`${path} already exists`);
+		if (problems.length) return { ok: false, problems };
+		const link = (n: string, f: FolderKind) => this.link(n, this.paths[f as EntityFolder], path);
+		await this.ensureFolder(this.paths[folder]);
+		await this.app.vault.create(path, toFrontmatter(entityProperties(all, link)));
+		return { ok: true, path };
 	}
 
 	async setProperties(path: string, patch: Record<string, unknown>): Promise<void> {
