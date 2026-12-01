@@ -239,6 +239,18 @@ export class Writer {
 		return this.createEntity('budgets', name, fields);
 	}
 
+	/** Replace a budget's properties; the note keeps its name (nothing links to budgets). */
+	async updateBudget(name: string, fields: EntityFields): Promise<WriteResult> {
+		const b = this.snapshot().budgets[name];
+		if (!b) return { ok: false, problems: [`Budget "${name}" is missing or needs review`] };
+		const problems = newEntityProblems('budgets', name, fields, this.snapshot(), [], name);
+		if (problems.length) return { ok: false, problems };
+		const patch: Record<string, unknown> = { category: undefined, end: undefined, wallets: undefined, repeat: undefined };
+		for (const [k, v] of entityProperties(fields, (n, f) => this.link(n, this.paths[f as EntityFolder], b.path))) patch[k] = v === undefined ? undefined : propertyValue(v);
+		await this.setProperties(b.path, patch);
+		return { ok: true, path: b.path };
+	}
+
 	/** Edit a category: name, parent and icon only; the kind never changes (docs/ui.md § Dashboard). */
 	async updateCategory(name: string, edit: { newName?: string; parent?: string; icon?: string }): Promise<WriteResult> {
 		const s = this.snapshot();

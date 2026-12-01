@@ -1,7 +1,7 @@
 // docs/calculations.md § Budgets and § Left to spend today (D-015, D-021).
 import { calendarRange, daysElapsedIncludingToday, daysLeftIncludingToday, diffDays, type Period, type Ymd } from '../period';
 import { sumMoney } from '../money';
-import type { Budget, BudgetPeriod, Category, Transaction } from '../types';
+import { type Budget, BUDGET_PERIODS, type BudgetPeriod, type Category, type Transaction } from '../types';
 
 export type BudgetState = 'normal' | 'warning' | 'over';
 
@@ -39,6 +39,12 @@ export function activeBudgets(all: Iterable<Budget>, kind: BudgetPeriod, today: 
 		if (b.repeat ? first.start <= range.start : first.start === range.start) out.push({ budget: b, range });
 	}
 	return out.sort((a, b) => (a.budget.category ?? '').localeCompare(b.budget.category ?? '') || a.budget.name.localeCompare(b.budget.name));
+}
+
+/** Periods that have at least one budget active today, in tab order (only these get a tab). */
+export function budgetKinds(all: Iterable<Budget>, today: Ymd): BudgetPeriod[] {
+	const list = [...all];
+	return BUDGET_PERIODS.filter((k) => activeBudgets(list, k, today).length > 0);
 }
 
 /** Expense in the range (base currency) for the budget's category (children included) and wallets; refunds subtract. */

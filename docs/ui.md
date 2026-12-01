@@ -74,11 +74,11 @@ Edit category (second tab of the Category modal): a category dropdown, then name
 
 The Budget tile switches the panel to the budget screen (← goes back):
 
-- Tabs: Week, Month (default), Quarter, Year, Custom. The panel keeps the chosen tab while it re-renders.
+- Tabs: only the periods (Week, Month, Quarter, Year, Custom) that have a budget active today; Month is preferred, else the first. No tab row with one period; with no budgets, only the empty text and the create button. The panel keeps the chosen tab while it re-renders.
 - A half-circle gauge (SVG): the arc fills with spent ÷ total, red when over; the middle shows what is left to spend.
 - Three figures under it: total budget, spent, days left (docs/calculations.md § Budgets).
 - "Create budget" opens a form: category (✕ = all spending), amount (base currency), period; for a calendar period the start date and "repeat every period", for custom a from/to range; wallets (none = every wallet). The note name is generated.
-- The list: each budget of the tab with spent / limit, a stitched bar with the pace marker, its range and "repeats". Tapping a row opens the note (edit or archive it there).
+- The list: one card per budget of the tab, with a round badge (category emoji, else an icon), name, period (dates for custom) · wallets · "repeats", the amount left ("Over by …" in red) over "left of <limit>", and a stitched bar with the pace marker. Tapping a card opens the same form to edit it (`Writer.updateBudget`; the note keeps its name) with a Delete button that asks first and moves the note to the trash.
 
 The Summary's `budgets` widget lists this month's budgets; a category note's `category` widget lists the monthly budgets on that category.
 

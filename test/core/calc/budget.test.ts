@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeBudgets, budgetSpent, budgetStatus, budgetTab, expectedSpend, leftToSpendToday, monthToday } from '../../../src/core/calc/budget';
+import { activeBudgets, budgetKinds, budgetSpent, budgetStatus, budgetTab, expectedSpend, leftToSpendToday, monthToday } from '../../../src/core/calc/budget';
 import { calendarRange } from '../../../src/core/period';
 import type { Budget } from '../../../src/core/types';
 import { c, t } from './helpers';
@@ -57,6 +57,14 @@ describe('activeBudgets', () => {
 
 	it('archived budgets are left out', () => {
 		expect(activeBudgets([b('Old', { archived: true })], 'month', today)).toEqual([]);
+	});
+});
+
+describe('budgetKinds', () => {
+	it('monthly and weekly budgets plus an expired one-off → week, month', () => {
+		const list = [b('M'), b('W', { period: 'week' }), b('Old', { period: 'year', start: '2025-01-01', repeat: false })];
+		expect(budgetKinds(list, '2026-12-02')).toEqual(['week', 'month']);
+		expect(budgetKinds([], '2026-12-02')).toEqual([]);
 	});
 });
 

@@ -320,8 +320,81 @@
 	font-size: var(--font-ui-smaller);
 }
 
-.tane-clickable {
-	cursor: var(--cursor-link);
+/* Budget cards: badge | name + period | amount left, bar underneath */
+.tane-budget-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+}
+
+.tane-budget-card {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--size-4-1) var(--size-4-3);
+	width: 100%;
+	height: auto;
+	min-height: 44px;
+	padding: var(--size-4-3);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-l);
+	background: var(--background-primary);
+	box-shadow: none;
+	text-align: start;
+	white-space: normal;
+}
+
+.tane-budget-card:hover {
+	background: var(--background-modifier-hover);
+}
+
+.tane-budget-card .tane-bar {
+	grid-column: 1 / -1;
+}
+
+.tane-badge {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: var(--background-secondary);
+	color: var(--tane-accent);
+	font-size: var(--font-ui-large);
+}
+
+.tane-budget-name {
+	font-weight: var(--font-semibold);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.tane-budget-sub {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.tane-budget-amount {
+	text-align: end;
+}
+
+.tane-budget-left {
+	font-weight: var(--font-semibold);
+	font-variant-numeric: tabular-nums;
+}
+
+.tane-budget-left.is-out {
+	color: var(--text-error);
+}
+
+.tane-budget-card.is-warning .tane-badge {
+	color: var(--text-warning);
+}
+
+.tane-budget-card.is-over .tane-badge {
+	color: var(--text-error);
 }
 
 /* Form tabs */

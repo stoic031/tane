@@ -63,7 +63,7 @@ export function categoryWidget(el: HTMLElement, ctx: WidgetCtx): void {
 	row(c, cat.kind === 'income' ? t.income : t.spending, money(ctx, spent));
 	const s = ctx.snap;
 	const own = budgetTab(Object.values(s.budgets).filter((b) => b.category === cat.name), s.transactions, s.categories, 'month', ctx.today, ctx.plugin.settings.budgetWarnPct);
-	budgetList(c, ctx, own.items, true);
+	budgetList(c, ctx, own.items);
 	recent(el, ctx, ctx.snap.transactions.filter((x) => x.category === cat.name || (x.category !== undefined && ctx.snap.categories[x.category]?.parent === cat.name)));
 }
 

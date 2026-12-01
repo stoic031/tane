@@ -227,3 +227,21 @@ describe('Writer.updateCategory', () => {
 		expect(app.fm('Tane/categories/Salary.md').parent).toBeUndefined();
 	});
 });
+
+describe('Writer.updateBudget', () => {
+	it('Eating out 40,000 → 45,000 for PayPay only; the note keeps its name', async () => {
+		const { app, index, writer } = await setup();
+		const path = 'Tane/budgets/Eating out · month.md';
+		const r = await writer.updateBudget('Eating out · month', { category: 'Eating out', amount: 45000, period: 'month', start: '2026-11-01', wallets: ['PayPay'], repeat: true });
+		expect(r).toEqual({ ok: true, path });
+		expect(app.fm(path)).toEqual({ category: '[[Eating out]]', amount: 45000, period: 'month', start: '2026-11-01', wallets: ['[[PayPay]]'], repeat: true });
+		expect((await index.rebuild()).budgets['Eating out · month']?.wallets).toEqual(['PayPay']);
+	});
+
+	it('an income category writes nothing', async () => {
+		const { app, writer } = await setup();
+		const r = await writer.updateBudget('Eating out · month', { category: 'Salary', amount: 1, period: 'month', start: '2026-11-01' });
+		expect(r.ok).toBe(false);
+		expect(app.fm('Tane/budgets/Eating out · month.md').amount).toBe(40000);
+	});
+});
