@@ -34,18 +34,23 @@ B(W, d) = opening_balance
 
 ## Budgets
 
-- A category's limit is its `budget` property; the same limit applies to every period (changing it changes past comparisons too; accepted trade-off, D-008).
-- Spent = spending of the category and its children in the period, in all wallets, in the base currency.
-- Overall: `totalBudget` from settings if set; otherwise the sum of budgets on top-level categories, plus budgets on child categories whose parent has none.
+Budgets are notes (D-021, docs/data-model.md § Budget). Periods follow the calendar, not `periodStartDay`: week Monday–Sunday, month, quarter, year; or a custom range.
+
+- Active today, per tab (period kind): repeating → today's period, once `start`'s period has begun; one-off → only when today is in `start`'s period; custom → `start` ≤ today ≤ `end`. Archived budgets never.
+- Spent = Σ `amount_base` of expenses in the range, in the category or its children (any category when empty), from the listed wallets (any when empty). Refunds (negative expenses) subtract.
+- Tab totals: if any active budget has no category ("All"), total and spent come from those only; otherwise they are the sums over the category budgets, so one expense is never counted twice. Left = total − spent (may be negative). Days left = days to the latest range end, counting today.
 - Status: below `budgetWarnPct` normal; from the threshold to 100% warning; above 100% over.
-- Pace: expected spend today = limit × days elapsed (including today) ÷ days in period. Ahead of pace when spent > expected.
+- Pace: expected spend today = limit × days elapsed (including today) ÷ days in the range. Ahead of pace when spent > expected.
+
+Worked example (today Wednesday 2026-12-02): monthly Eating out 40,000 and Rent 85,000, lunch 1,280 today. Month tab: total 125,000, spent 1,280, left 123,720, 30 days left. The week tab's range is 2026-11-30 … 2026-12-06; Q4 is 2026-10-01 … 2026-12-31.
 
 ## Left to spend today
 
-- = max(0, (overall limit − spent before today) ÷ days left in the period including today − spent today) (D-015).
+- = max(0, (month total − spent this month before today) ÷ days left in the calendar month including today − spent today) (D-015), with the month tab's total and spent.
 - The daily share is fixed at the start of the day; each purchase today lowers the number by exactly its amount.
-- No overall limit at all → not shown; the home screen invites the user to set budgets.
-- The headline number on the home screen.
+- Worked example: "All" 150,000 for December, 90,000 spent on 12-01, lunch 1,280 on 12-02 → (150,000 − 90,000) ÷ 30 − 1,280 = 720.
+- No monthly budget → not shown; the summary invites the user to create one.
+- The headline number of the summary and the status bar.
 
 ## Goals (goal wallets)
 

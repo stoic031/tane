@@ -8,6 +8,7 @@ Tane is a plugin, not an app inside Obsidian (D-018). It adds a few surfaces bui
 | --- | --- | --- |
 | Add transaction | `Modal` | One form for logging; see below |
 | Creation forms | `Modal` with `Setting` rows | New wallet, category, person, recurring item, budget, exchange rate |
+| Budget screen | In the Tane panel | Period tabs, half-circle gauge, totals, budgets of the period (§ Budgets, D-021) |
 | Pickers | `SuggestModal` / `FuzzySuggestModal` | Wallet, category, person: type to filter, like the quick switcher |
 | Tane panel | `ItemView` in the right sidebar | Dashboard tiles first (§ Dashboard); the Summary tile shows left to spend today, period income / spending / balance, budgets with pace, to-review box, needs-review list, recurring items due soon (D-020) |
 | Code blocks | `registerMarkdownCodeBlockProcessor('tane')` | The same widgets embedded in any note, e.g. a daily note or a dashboard |
@@ -51,7 +52,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet and Category (two tabs each: Create, Edit), Budget, Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet and Category (two tabs each: Create, Edit), Budget (opens the budget screen in the panel), Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
@@ -69,7 +70,17 @@ Categories are shared; each wallet switches on the ones it uses (D-002, like the
 
 Edit category (second tab of the Category modal): a category dropdown, then name, parent and icon. The kind never changes. The parent row lists top-level categories of the same kind (✕ makes it top level) and is hidden when the category has children (two levels at most). A new name renames the note and rewrites `category`, `parent` and wallet `categories` links in Tane notes that still use the old name.
 
-Budget: pick an expense category, then enter its budget per period in the base currency; empty removes it.
+## Budgets
+
+The Budget tile switches the panel to the budget screen (← goes back):
+
+- Tabs: Week, Month (default), Quarter, Year, Custom. The panel keeps the chosen tab while it re-renders.
+- A half-circle gauge (SVG): the arc fills with spent ÷ total, red when over; the middle shows what is left to spend.
+- Three figures under it: total budget, spent, days left (docs/calculations.md § Budgets).
+- "Create budget" opens a form: category (✕ = all spending), amount (base currency), period; for a calendar period the start date and "repeat every period", for custom a from/to range; wallets (none = every wallet). The note name is generated.
+- The list: each budget of the tab with spent / limit, a stitched bar with the pace marker, its range and "repeats". Tapping a row opens the note (edit or archive it there).
+
+The Summary's `budgets` widget lists this month's budgets; a category note's `category` widget lists the monthly budgets on that category.
 
 ## Code blocks
 

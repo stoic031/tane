@@ -26,6 +26,7 @@ Every record is a Markdown note; its data lives in properties (YAML frontmatter)
 ├─ categories/                    Eating out.md
 ├─ people/                        Minh.md
 ├─ recurring/                     Rent.md
+├─ budgets/                       Eating out · month.md
 ├─ inbox/                         notes written by iOS Shortcuts, consumed by the plugin
 ├─ This period.base               generated once, then owned by the user (docs/ui.md § Generated bases)
 ├─ By wallet.base
@@ -147,12 +148,11 @@ Categories a wallet may list, by kind: basic and credit take expense and income 
 | --- | --- | --- | --- | --- |
 | `kind` | text | yes | `expense` or `income` | `expense` |
 | `parent` | link | | Parent category of the same kind; empty = top level | `"[[Food]]"` |
-| `budget` | number | | Limit per period in the base currency, across all wallets. On a parent it covers its children too | `40000` |
 | `icon` | text | | Emoji | `🍜` |
 | `order` | number | | Display order | `20` |
 | `archived` | checkbox | | | `false` |
 
-A child and its parent may both have budgets; they are tracked separately and never added together.
+Budgets live in their own notes (§ Budget). Before schema 2 a category had a `budget` property; the migration moves it to a budget note.
 
 ## Person (`people/<name>.md`)
 
@@ -187,6 +187,21 @@ One kind of note covers automatic entries (rent, salary, savings transfers) and 
 - Monthly items on days 29–31 fall on the last day of shorter months.
 - Paying or auto-logging an occurrence creates a transaction with `recurring` set and id `TX-<RC id>-<YYYYMMDD>`, then advances `next` by one interval. Skipping only advances `next`.
 - Past `end`, the item is archived.
+
+## Budget (`budgets/<name>.md`)
+
+A spending limit for a calendar period (D-021). The name is generated: `<category or All> · <period>`, numbered on a clash ("Eating out · week 2"). Budgets have no id.
+
+| Property | Type | Required | Meaning | Example |
+| --- | --- | --- | --- | --- |
+| `category` | link | | Expense category; its children count too. Empty = all spending | `"[[Eating out]]"` |
+| `amount` | number | yes | Limit in the base currency, compared with `amount_base` | `40000` |
+| `period` | text | yes | `week` (Monday–Sunday), `month`, `quarter`, `year` (calendar), or `custom` | `month` |
+| `start` | date | yes | Calendar periods: a day in the first period. Custom: first day | `2026-12-01` |
+| `end` | date | custom | Last day of a custom range, not before `start` | `2027-01-05` |
+| `wallets` | list of links | | Only spending from these wallets counts. Empty = every wallet | `["[[PayPay]]"]` |
+| `repeat` | checkbox | | Calendar periods: true = every period from `start` on; false = only the period holding `start` | `true` |
+| `archived` | checkbox | | Hidden, kept for history | |
 
 ## Inbox note (`inbox/*.md`)
 
@@ -223,7 +238,6 @@ Columns `date,pair,rate,source`. `pair` like `JPYVND` means VND per 1 JPY. `sour
 | `baseCurrency` | `JPY` | Reporting currency |
 | `secondCurrency` | `VND` | Shown next to net worth |
 | `currencies` | JPY, VND | `{code, symbol, decimals, fxPair}` per currency |
-| `totalBudget` | none | Overall budget per period, base currency |
 | `budgetWarnPct` | 80 | Warning threshold |
 | `defaultRemindDays` | 3 | For recurring items without `remind_days` |
 | `defaultWallet` | none | Wallet preselected in the add-transaction modal when there is no last entry |
