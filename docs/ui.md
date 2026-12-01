@@ -52,7 +52,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget and Person (each opens its screen in the panel, § Wallets, categories and people, § Budgets), Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget and Person (each opens its screen in the panel, § Wallets, categories and people, § Budgets), Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
