@@ -245,3 +245,25 @@ describe('Writer.updateBudget', () => {
 		expect(app.fm('Tane/budgets/Eating out · month.md').amount).toBe(40000);
 	});
 });
+
+describe('Writer.updatePerson', () => {
+	it('Minh → Minh Nguyen keeps the lend link; archived is set', async () => {
+		const { app, index, writer } = await setup();
+		await writer.createTransaction({ type: 'lend', date: '2026-11-24', wallet: 'Yucho', amount: 20000, person: 'Minh' });
+		await index.rebuild();
+		const r = await writer.updatePerson('Minh', { newName: 'Minh Nguyen', archived: true });
+		expect(r).toEqual({ ok: true, path: 'Tane/people/Minh Nguyen.md' });
+		const s = await index.rebuild();
+		expect(s.problems).toEqual([]);
+		expect(s.transactions[0]?.person).toBe('Minh Nguyen');
+		expect(s.people['Minh Nguyen']?.archived).toBe(true);
+	});
+
+	it('a taken name writes nothing', async () => {
+		const { app, writer } = await setup();
+		app.note('Tane/people/Lan.md', {});
+		await writer.updatePerson('Minh', {});
+		expect((await writer.updatePerson('Minh', { newName: 'Lan' })).ok).toBe(false);
+		expect(app.contents.has('Tane/people/Minh.md')).toBe(true);
+	});
+});

@@ -251,6 +251,26 @@ export class Writer {
 		return { ok: true, path: b.path };
 	}
 
+	/** Rename a person (links in transactions and recurring items follow) or archive them. */
+	async updatePerson(name: string, edit: { newName?: string; archived?: boolean }): Promise<WriteResult> {
+		const s = this.snapshot();
+		const p = s.people[name];
+		if (!p) return { ok: false, problems: [`Person "${name}" is missing`] };
+		const newName = edit.newName?.trim() || name;
+		const problems = newEntityProblems('people', newName, {}, s, [], name);
+		const target = normalizePath(`${this.paths.people}/${newName}.md`);
+		if (target !== p.path && this.app.vault.getAbstractFileByPath(target)) problems.push(`${target} already exists`);
+		if (problems.length) return { ok: false, problems };
+		await this.setProperties(p.path, { archived: edit.archived ? true : undefined });
+		if (target === p.path) return { ok: true, path: p.path };
+		const linking = [
+			...s.transactions.filter((t) => t.person === name).map((t) => t.path),
+			...Object.values(s.recurring).filter((r) => r.person === name).map((r) => r.path),
+		];
+		await this.renameAndRelink(p.path, target, name, linking, ['person']);
+		return { ok: true, path: target };
+	}
+
 	/** Edit a category: name, parent and icon only; the kind never changes (docs/ui.md § Dashboard). */
 	async updateCategory(name: string, edit: { newName?: string; parent?: string; icon?: string }): Promise<WriteResult> {
 		const s = this.snapshot();

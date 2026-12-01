@@ -305,6 +305,14 @@
 	text-align: center;
 }
 
+.tane-stats-2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tane-stat-value.is-out {
+	color: var(--text-error);
+}
+
 .tane-stat-value {
 	font-weight: var(--font-semibold);
 	font-variant-numeric: tabular-nums;

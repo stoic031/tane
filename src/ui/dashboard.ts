@@ -21,7 +21,7 @@ export class Dashboard {
 
 	constructor(
 		private readonly plugin: TanePlugin,
-		private readonly show: (screen: 'summary' | 'budgets' | 'wallets' | 'categories') => void,
+		private readonly show: (screen: 'summary' | 'budgets' | 'wallets' | 'categories' | 'people') => void,
 	) {}
 
 	private get app() {
@@ -39,7 +39,7 @@ export class Dashboard {
 			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.show('wallets') },
 			{ icon: 'tag', label: t.tiles.category, run: () => this.show('categories') },
 			{ icon: 'gauge', label: t.tiles.budget, run: () => this.show('budgets') },
-			{ icon: 'user', label: t.tiles.person, run: () => this.openCreate('people') },
+			{ icon: 'user', label: t.tiles.person, run: () => this.show('people') },
 			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.openCreate('recurring') },
 		]);
 		this.section(t.toolsSection, [
@@ -193,6 +193,24 @@ export class Dashboard {
 	openEditCategory(name: string): void {
 		const page = this.editCategoryPage(name);
 		if (page) new FormModal(this.plugin, `${t.form.editTab} · ${name}`, page).open();
+	}
+
+	/** Rename or archive a person; buttons log a loan with them. */
+	openEditPerson(name: string): void {
+		const p = this.snap.people[name];
+		if (!p) return;
+		const loan = (type: TxType) => ({ label: t.types[type], run: () => this.plugin.openAddModal({ type, person: name, date: todayLocal() }) });
+		new FormModal(this.plugin, `${t.form.editTab} · ${name}`, {
+			label: t.form.editTab,
+			values: { name, archived: p.archived },
+			fields: () => [
+				{ key: 'name', label: t.form.name, type: 'text' },
+				{ key: 'archived', label: t.screens.archived, type: 'toggle' },
+			],
+			submit: ({ name: n, archived }) => this.plugin.writer.updatePerson(name, { newName: typeof n === 'string' ? n : undefined, archived: archived === true }),
+			onDone: (path) => new Notice(t.saved(path.split('/').pop()?.replace(/\.md$/, '') ?? path, t.form.editTab)),
+			actions: (['lend', 'collect', 'borrow', 'repay'] as const).map(loan),
+		}).open();
 	}
 
 	/** Edit one wallet in a modal, with "Transfer to another wallet". */

@@ -193,6 +193,12 @@ export const ja: Strings = {
 		allWallets: '未選択: すべてのウォレット',
 	},
 	screens: {
+		people: '人',
+		peopleTabs: { oweMe: '貸し', iOwe: '借り', settled: '精算済み' },
+		createPerson: '人を追加',
+		oweMeTotal: '貸している額',
+		iOweTotal: '借りている額',
+		archived: 'アーカイブ',
 		categories: 'カテゴリ',
 		createWallet: 'ウォレットを作成',
 		createCategory: 'カテゴリを作成',

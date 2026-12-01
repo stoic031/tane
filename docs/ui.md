@@ -52,7 +52,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category and Budget (each opens its screen in the panel, § Wallets and categories, § Budgets), Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget and Person (each opens its screen in the panel, § Wallets, categories and people, § Budgets), Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
@@ -70,12 +70,13 @@ Categories are shared; each wallet switches on the ones it uses (D-002, like the
 
 Edit category (tap a category card): name, parent and icon. The kind never changes. The parent row lists top-level categories of the same kind (✕ makes it top level) and is hidden when the category has children (two levels at most). A new name renames the note and rewrites `category`, `parent` and wallet `categories` links in Tane notes that still use the old name.
 
-## Wallets and categories
+## Wallets, categories and people
 
 The Wallet and Category tiles switch the panel to a list screen (← goes back), built like the budget screen (`src/ui/screens.ts`, shared pieces in `src/ui/cards.ts`):
 
 - Wallets: tabs for the wallet kinds in use (Basic, Credit card, Savings goal; no tab row with one kind), net worth in the base currency (and the second currency) as the headline, "Create wallet", then one card per wallet sorted by `order` then name: badge (icon), name, kind · currency, balance in the wallet's currency (red when negative). Credit cards add "Still to pay" and a bar against the credit limit; goal wallets add progress and a bar.
 - Categories: tabs Expense / Income (only kinds in use), a half circle split by top-level category for this calendar month (seven largest plus "Other", with a legend) and the month's total in the middle, "Create category", then cards with children indented under their parent: badge, name, how many wallets use it, this month's amount (children included on a parent).
+- People: the totals owed to me and that I owe, in the base currency at today's rates (`loansByPerson`, D-016), tabs Owe me / I owe / Settled (only those in use; someone can be in both of the first two), "Create person", then one card per active person: the open amounts per currency for that side, the earliest due date, red with "Overdue" when a loan to them is past due. The edit modal renames the person (links in transactions and recurring items follow) or archives them, and has Lend, Collect, Borrow and Repay buttons that open the add-transaction modal with the person filled in.
 - Tapping a card opens the edit form in a modal; Create opens the creation form.
 
 ## Budgets

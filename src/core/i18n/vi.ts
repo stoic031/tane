@@ -193,6 +193,12 @@ export const vi: Strings = {
 		allWallets: 'Không chọn: mọi ví',
 	},
 	screens: {
+		people: 'Người',
+		peopleTabs: { oweMe: 'Nợ tôi', iOwe: 'Tôi nợ', settled: 'Đã xong' },
+		createPerson: 'Thêm người',
+		oweMeTotal: 'Người khác nợ tôi',
+		iOweTotal: 'Tôi nợ',
+		archived: 'Lưu trữ',
 		categories: 'Danh mục',
 		createWallet: 'Tạo ví',
 		createCategory: 'Tạo danh mục',

@@ -4,7 +4,9 @@ import { walletBalance } from '../core/calc/balance';
 import { cardStatus } from '../core/calc/credit';
 import { categorySpending, spendingByCategory } from '../core/calc/flow';
 import { goalStatus } from '../core/calc/goal';
+import { loansByPerson } from '../core/calc/loans';
 import { netWorth } from '../core/calc/networth';
+import { convert } from '../core/fx';
 import { calendarRange } from '../core/period';
 import { type CategoryKind, WALLET_KINDS, type WalletKind } from '../core/types';
 import { cardList, itemCard, pickTab, segmentGauge, tabRow } from './cards';
@@ -90,5 +92,54 @@ export function renderCategories(el: HTMLElement, ctx: WidgetCtx, dash: Dashboar
 				onClick: () => dash.openEditCategory(c.name),
 			});
 		}
+	}
+}
+
+export type PeopleTab = 'oweMe' | 'iOwe' | 'settled';
+
+/** People: who owes me, whom I owe, settled; totals in the base currency at today's rates. */
+export function renderPeople(el: HTMLElement, ctx: WidgetCtx, dash: Dashboard, wanted: PeopleTab, setTab: (k: PeopleTab) => void): void {
+	const s = ctx.snap;
+	const base = ctx.plugin.settings.baseCurrency;
+	const people = Object.values(s.people).filter((p) => !p.archived).sort((a, b) => a.name.localeCompare(b.name));
+	const lines = loansByPerson(s.transactions, s.fx, ctx.today);
+	const of = (name: string) => lines.filter((l) => l.person === name);
+	const inTab: Record<PeopleTab, (name: string) => boolean> = {
+		oweMe: (n) => of(n).some((l) => l.theyOwe > 0),
+		iOwe: (n) => of(n).some((l) => l.iOwe > 0),
+		settled: (n) => of(n).length === 0,
+	};
+	const kinds = (['oweMe', 'iOwe', 'settled'] as const).filter((k) => people.some((p) => inTab[k](p.name)));
+	const tab = pickTab(kinds, wanted, 'oweMe');
+
+	const toBase = (side: 'theyOwe' | 'iOwe') => lines.reduce((a, l) => a + (convert(l[side], l.currency, base, ctx.today, s.fx, base) ?? 0), 0);
+	const stats = el.createDiv({ cls: 'tane-stats tane-stats-2' });
+	for (const [label, value, out] of [
+		[t.screens.oweMeTotal, toBase('theyOwe'), false],
+		[t.screens.iOweTotal, toBase('iOwe'), true],
+	] as const) {
+		const d = stats.createDiv({ cls: 'tane-stat' });
+		d.createDiv({ cls: `tane-stat-value${out && value > 0 ? ' is-out' : ''}`, text: money(ctx, Math.round(value)) });
+		d.createDiv({ cls: 'tane-stat-label', text: label });
+	}
+	tabRow(el, kinds, t.screens.peopleTabs, tab ?? 'oweMe', setTab);
+	button(el, t.screens.createPerson, () => dash.openCreate('people'), true).addClass('tane-add-button');
+	if (tab === undefined) return muted(el, t.noPeople);
+
+	const list = cardList(el);
+	for (const p of people.filter((x) => inTab[tab](x.name))) {
+		const side = tab === 'iOwe' ? 'iOwe' : 'theyOwe';
+		const open = of(p.name).filter((l) => l[side] > 0);
+		const overdue = tab === 'oweMe' && open.some((l) => l.overdue);
+		const due = open.map((l) => l.dueDate).filter((d): d is string => d !== undefined).sort()[0];
+		itemCard(list, {
+			icon: 'user',
+			name: p.name,
+			sub: overdue ? t.overdue : due ? t.due(due) : tab === 'settled' ? t.screens.peopleTabs.settled : '',
+			value: open.length ? open.map((l) => money(ctx, l[side], l.currency)).join(' + ') : '—',
+			out: tab === 'iOwe' || overdue,
+			state: overdue ? 'over' : 'normal',
+			onClick: () => dash.openEditPerson(p.name),
+		});
 	}
 }

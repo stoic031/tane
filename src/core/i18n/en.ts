@@ -195,6 +195,12 @@ export const en = {
 		allWallets: 'None: every wallet',
 	},
 	screens: {
+		people: 'People',
+		peopleTabs: { oweMe: 'Owe me', iOwe: 'I owe', settled: 'Settled' } as Record<'oweMe' | 'iOwe' | 'settled', string>,
+		createPerson: 'Create person',
+		oweMeTotal: 'Owed to me',
+		iOweTotal: 'I owe',
+		archived: 'Archived',
 		categories: 'Categories',
 		createWallet: 'Create wallet',
 		createCategory: 'Create category',
