@@ -77,6 +77,14 @@ export function newEntityProblems(folder: EntityFolder, name: string, fields: En
 	return problems;
 }
 
+/** docs/data-model.md § Category: a parent is another category, and a category with children stays top level. */
+export function categoryEditProblems(name: string, parent: string | undefined, s: Snapshot): string[] {
+	if (parent === undefined) return [];
+	if (parent === name) return ['A category cannot be a parent of itself'];
+	if (Object.values(s.categories).some((c) => c.parent === name)) return [`"${name}" has a child category, so it cannot have a parent; two levels at most`];
+	return [];
+}
+
 /** docs/data-model.md § Wallet: kind and currency are fixed once the wallet has transactions. */
 export function walletEditProblems(wallet: string, fields: EntityFields, s: Snapshot): string[] {
 	const w = s.wallets[wallet];

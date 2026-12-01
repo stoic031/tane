@@ -51,7 +51,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet (two tabs: New wallet, Edit wallet), Category, Budget, Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet and Category (two tabs each: Create, Edit), Budget, Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
@@ -66,6 +66,8 @@ Categories are shared; each wallet switches on the ones it uses (D-002, like the
   - "Transfer to another wallet" closes the form and opens the add-transaction modal as a transfer from that wallet.
 - The new-wallet form has the same toggles (none on: every category).
 - The new-category form has an icon field and "Used by wallets": the wallets that have a list and accept the kind, all on. Wallets with no list already use every category.
+
+Edit category (second tab of the Category modal): a category dropdown, then name, parent and icon. The kind never changes. The parent row lists top-level categories of the same kind (✕ makes it top level) and is hidden when the category has children (two levels at most). A new name renames the note and rewrites `category`, `parent` and wallet `categories` links in Tane notes that still use the old name.
 
 Budget: pick an expense category, then enter its budget per period in the base currency; empty removes it.
 

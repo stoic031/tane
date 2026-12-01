@@ -129,11 +129,11 @@ export const vi: Strings = {
 	},
 	form: {
 		titles: { wallets: 'Ví mới', categories: 'Danh mục mới', people: 'Người mới', recurring: 'Khoản định kỳ mới' },
-		editWalletTab: 'Sửa ví',
+		editTab: 'Sửa',
 		currentBalance: 'Số dư hiện tại',
 		fixedOnceUsed: (kind) => `${kind}; loại ví và tiền tệ không đổi được khi ví đã có giao dịch`,
 		creditLimit: 'Hạn mức thẻ',
-		newWalletTab: 'Tạo ví',
+		newTab: 'Tạo mới',
 		icon: 'Biểu tượng (emoji)',
 		categories: 'Danh mục',
 		usedBy: 'Ví dùng danh mục này',

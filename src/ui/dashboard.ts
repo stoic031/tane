@@ -141,7 +141,7 @@ export class Dashboard {
 
 		const f = forms[folder];
 		const create: Page = {
-			label: t.form.newWalletTab,
+			label: t.form.newTab,
 			values: f.values,
 			fields: f.fields,
 			submit: async ({ name: n, used_by, ...rest }) => {
@@ -161,7 +161,7 @@ export class Dashboard {
 				if (file) await this.app.workspace.getLeaf(false).openFile(file);
 			},
 		};
-		const tabs = folder === 'wallets' ? this.editWalletPage() : undefined;
+		const tabs = folder === 'wallets' ? this.editWalletPage() : folder === 'categories' ? this.editCategoryPage() : undefined;
 		new FormModal(this.plugin, t.form.titles[folder], create, ...(tabs ? [tabs] : [])).open();
 	}
 
@@ -190,6 +190,45 @@ export class Dashboard {
 			const r = await this.plugin.writer.setWalletCategories(name, [...w.categories, category]);
 			if (!r.ok) new Notice(`${name}: ${r.problems.join(' · ')}`);
 		}
+	}
+
+	/** Second tab of the category modal: name, parent and icon; the kind never changes. */
+	private editCategoryPage(): Page | undefined {
+		const s = this.snap;
+		const all = [...categoryChoices(s, undefined, 'expense'), ...categoryChoices(s, undefined, 'income')];
+		if (!all.length) return undefined;
+		const load = (v: EntityFields, name: string) => {
+			const c = s.categories[name];
+			if (!c) return;
+			for (const k of Object.keys(v)) delete v[k];
+			Object.assign(v, { __self: name, category: name, name, parent: c.parent, icon: c.icon });
+		};
+		const values: EntityFields = {};
+		load(values, all[0]!.name);
+		return {
+			label: t.form.editTab,
+			values,
+			fields: (v) => {
+				if (v.category !== undefined && v.category !== v.__self) load(v, String(v.category));
+				const self = String(v.__self);
+				const c = s.categories[self];
+				const hasChildren = Object.values(s.categories).some((x) => x.parent === self);
+				const parents = c ? categoryChoices(s, undefined, c.kind).filter((x) => x.name !== self && !s.categories[x.name]?.parent) : [];
+				return [
+					{ key: 'category', label: t.category, type: 'select', options: Object.fromEntries(all.map((x) => [x.name, x.label])) },
+					{ key: 'name', label: t.form.name, type: 'text' },
+					...(hasChildren ? [] : [{ key: 'parent', label: t.form.parent, type: 'pick', choices: parents, placeholder: t.pickCategory, empty: t.noCategories } as Field]),
+					{ key: 'icon', label: t.form.icon, type: 'text' },
+				];
+			},
+			submit: ({ __self, name, parent, icon }) =>
+				this.plugin.writer.updateCategory(String(__self), {
+					newName: typeof name === 'string' ? name : undefined,
+					parent: typeof parent === 'string' ? parent : undefined,
+					icon: typeof icon === 'string' ? icon : undefined,
+				}),
+			onDone: (path) => new Notice(t.saved(path.split('/').pop()?.replace(/\.md$/, '') ?? path, t.form.editTab)),
+		};
 	}
 
 	/** Rows only a credit card or a savings goal has (shared by both wallet tabs). */
@@ -248,7 +287,7 @@ export class Dashboard {
 		const values: EntityFields = {};
 		load(values, wallets[0]![0]);
 		return {
-			label: t.form.editWalletTab,
+			label: t.form.editTab,
 			values,
 			fields: (v) => {
 				if (v.wallet !== undefined && v.wallet !== v.__self) load(v, String(v.wallet));
@@ -278,7 +317,7 @@ export class Dashboard {
 					balance: typeof balance === 'number' ? balance : undefined,
 				});
 			},
-			onDone: (path) => new Notice(t.saved(path.split('/').pop()?.replace(/\.md$/, '') ?? path, t.form.editWalletTab)),
+			onDone: (path) => new Notice(t.saved(path.split('/').pop()?.replace(/\.md$/, '') ?? path, t.form.editTab)),
 			actions: [
 				{
 					label: t.tiles.transferOut,

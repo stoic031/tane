@@ -196,3 +196,34 @@ describe('Writer.updateWallet', () => {
 		expect(app.fm('Tane/wallets/PayPay.md').currency).toBe('JPY');
 	});
 });
+
+describe('Writer.updateCategory', () => {
+	it('Eating out → Dining keeps transaction, wallet list and child parent links', async () => {
+		const { app, index, writer } = await setup();
+		app.note('Tane/categories/Ramen.md', { kind: 'expense', parent: '[[Eating out]]' });
+		await writer.createTransaction({ type: 'expense', date: '2026-11-24', wallet: 'PayPay', amount: 1280, category: 'Eating out' });
+		await index.rebuild();
+		const r = await writer.updateCategory('Eating out', { newName: 'Dining', icon: '🍽' });
+		expect(r).toEqual({ ok: true, path: 'Tane/categories/Dining.md' });
+		const s = await index.rebuild();
+		expect(s.problems).toEqual([]);
+		expect(s.transactions[0]?.category).toBe('Dining');
+		expect(s.wallets.PayPay?.categories).toEqual(['Dining']);
+		expect(s.categories.Ramen?.parent).toBe('Dining');
+		expect(s.categories.Dining?.icon).toBe('🍽');
+	});
+
+	it('moves under a parent and clears the icon', async () => {
+		const { app, index, writer } = await setup();
+		await writer.updateCategory('Fees', { parent: 'Eating out', icon: '💸' });
+		await writer.updateCategory('Fees', { parent: 'Eating out' });
+		expect(app.fm('Tane/categories/Fees.md')).toEqual({ kind: 'expense', parent: '[[Eating out]]' });
+		expect((await index.rebuild()).problems).toEqual([]);
+	});
+
+	it('a kind mismatch with the parent writes nothing', async () => {
+		const { app, writer } = await setup();
+		expect((await writer.updateCategory('Salary', { parent: 'Eating out' })).ok).toBe(false);
+		expect(app.fm('Tane/categories/Salary.md').parent).toBeUndefined();
+	});
+});

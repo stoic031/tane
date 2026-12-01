@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../../src/core/entities';
+import { categoryEditProblems, entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../../src/core/entities';
 import { buildSnapshot } from '../../src/core/snapshot';
 import { category, L, person, tx, wallet } from './fake';
 
@@ -70,6 +70,18 @@ describe('newEntityProblems when renaming', () => {
 		expect(newEntityProblems('wallets', 'Yucho', yucho, snap, currencies, 'Yucho')).toEqual([]);
 		expect(newEntityProblems('wallets', 'Japan Post', yucho, snap, currencies, 'Yucho')).toEqual([]);
 		expect(newEntityProblems('wallets', 'Travel fund', yucho, snap, currencies, 'Yucho').join()).toMatch(/already/);
+	});
+});
+
+describe('categoryEditProblems', () => {
+	it('Eating out may move under another top-level category but not under itself', () => {
+		expect(categoryEditProblems('Eating out', 'Food', snap)).toEqual([]);
+		expect(categoryEditProblems('Eating out', undefined, snap)).toEqual([]);
+		expect(categoryEditProblems('Eating out', 'Eating out', snap).join()).toMatch(/itself/);
+	});
+
+	it('Food has a child, so it cannot get a parent', () => {
+		expect(categoryEditProblems('Food', 'Salary', snap).join()).toMatch(/child/);
 	});
 });
 

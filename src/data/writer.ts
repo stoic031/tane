@@ -2,7 +2,7 @@ import { type App, normalizePath, TFile } from 'obsidian';
 import { walletBalance } from '../core/calc/balance';
 import { occurrenceAfter } from '../core/calc/recurring';
 import { rateOn } from '../core/fx';
-import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../core/entities';
+import { categoryEditProblems, type EntityFields, type EntityFolder, entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../core/entities';
 import { newId } from '../core/ids';
 import type { FolderKind } from '../core/parse';
 import { roundTo } from '../core/money';
@@ -225,18 +225,57 @@ export class Writer {
 			...Object.values(s.recurring).filter((r) => r.wallet === name || r.toWallet === name).map((r) => r.path),
 			...Object.values(s.wallets).filter((x) => x.payFrom === name).map((x) => x.path),
 		];
-		const file = this.app.vault.getFileByPath(w.path);
+		await this.renameAndRelink(w.path, target, name, linking, ['wallet', 'to_wallet', 'pay_from']);
+		return { ok: true, path: target };
+	}
+
+	/** Edit a category: name, parent and icon only; the kind never changes (docs/ui.md § Dashboard). */
+	async updateCategory(name: string, edit: { newName?: string; parent?: string; icon?: string }): Promise<WriteResult> {
+		const s = this.snapshot();
+		const c = s.categories[name];
+		if (!c) return { ok: false, problems: [`Category "${name}" is missing or needs review`] };
+		const newName = edit.newName?.trim() || name;
+		const fields: EntityFields = { kind: c.kind, parent: edit.parent, budget: c.budget, icon: edit.icon };
+		const problems = [
+			...categoryEditProblems(name, edit.parent, s),
+			...newEntityProblems('categories', newName, fields, s, [], name),
+		];
+		const target = normalizePath(`${this.paths.categories}/${newName}.md`);
+		if (target !== c.path && this.app.vault.getAbstractFileByPath(target)) problems.push(`${target} already exists`);
+		if (problems.length) return { ok: false, problems };
+
+		await this.setProperties(c.path, {
+			parent: edit.parent ? `[[${this.link(edit.parent, this.paths.categories, c.path)}]]` : undefined,
+			icon: edit.icon?.trim() || undefined,
+		});
+		if (target === c.path) return { ok: true, path: c.path };
+		const linking = [
+			...s.transactions.filter((t) => t.category === name).map((t) => t.path),
+			...Object.values(s.recurring).filter((r) => r.category === name).map((r) => r.path),
+			...Object.values(s.categories).filter((x) => x.parent === name).map((x) => x.path),
+			...Object.values(s.wallets).filter((w) => w.categories.includes(name)).map((w) => w.path),
+		];
+		await this.renameAndRelink(c.path, target, name, linking, ['category', 'parent', 'categories']);
+		return { ok: true, path: target };
+	}
+
+	/**
+	 * Rename a note, then rewrite links to it in `linking` notes that still use the old name
+	 * (Obsidian does this only when "Automatically update internal links" is on).
+	 */
+	private async renameAndRelink(path: string, target: string, oldName: string, linking: string[], keys: string[]): Promise<void> {
+		const file = this.app.vault.getFileByPath(path);
 		if (file) await this.app.fileManager.renameFile(file, target);
 		const renamed = this.app.vault.getFileByPath(target);
-		for (const path of linking) {
-			const f = this.app.vault.getFileByPath(path);
-			if (!f || !renamed) continue;
-			const link = linkTo(this.app, renamed, path);
+		if (!renamed) return;
+		for (const p of linking) {
+			const f = this.app.vault.getFileByPath(p);
+			if (!f) continue;
+			const link = linkTo(this.app, renamed, p);
 			await this.app.fileManager.processFrontMatter(f, (front: Record<string, unknown>) => {
-				for (const key of ['wallet', 'to_wallet', 'pay_from']) if (front[key] !== undefined) front[key] = relinked(front[key], name, link);
+				for (const key of keys) if (front[key] !== undefined) front[key] = relinked(front[key], oldName, link);
 			});
 		}
-		return { ok: true, path: target };
 	}
 
 	/** Replace a wallet's `categories` list (D-002); an empty list means every category. */

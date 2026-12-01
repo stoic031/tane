@@ -131,11 +131,11 @@ export const en = {
 	},
 	form: {
 		titles: { wallets: 'New wallet', categories: 'New category', people: 'New person', recurring: 'New recurring item' } as Record<'wallets' | 'categories' | 'people' | 'recurring', string>,
-		editWalletTab: 'Edit wallet',
+		editTab: 'Edit',
 		currentBalance: 'Current balance',
 		fixedOnceUsed: (kind: string) => `${kind}; kind and currency are fixed once the wallet has transactions`,
 		creditLimit: 'Credit limit',
-		newWalletTab: 'New wallet',
+		newTab: 'Create',
 		icon: 'Icon (emoji)',
 		categories: 'Categories',
 		usedBy: 'Used by wallets',
