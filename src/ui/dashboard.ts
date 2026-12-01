@@ -6,7 +6,7 @@ import { formatMoney } from '../core/money';
 import { currencyOf } from '../core/settings';
 import type { TxType } from '../core/types';
 import type TanePlugin from '../main';
-import { type Field, FormModal } from './form-modal';
+import { type Field, FormModal, type Page } from './form-modal';
 import { t } from './i18n';
 import { ChoicePicker } from './pickers';
 import { todayLocal } from './time';
@@ -40,7 +40,6 @@ export class Dashboard {
 			{ icon: 'arrow-left-right', label: t.tiles.transfer, run: tx('transfer') },
 			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.entity('wallets') },
 			{ icon: 'tag', label: t.tiles.category, run: () => this.entity('categories') },
-			{ icon: 'list-checks', label: t.tiles.walletCategories, run: () => this.walletCategories() },
 			{ icon: 'gauge', label: t.tiles.budget, run: () => this.budget() },
 			{ icon: 'user', label: t.tiles.person, run: () => this.entity('people') },
 			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.entity('recurring') },
@@ -143,12 +142,11 @@ export class Dashboard {
 		};
 
 		const f = forms[folder];
-		new FormModal(
-			this.plugin,
-			t.form.titles[folder],
-			f.values,
-			f.fields,
-			async ({ name: n, used_by, ...rest }) => {
+		const create: Page = {
+			label: t.form.newWalletTab,
+			values: f.values,
+			fields: f.fields,
+			submit: async ({ name: n, used_by, ...rest }) => {
 				if (folder === 'recurring' && rest.type === 'transfer') rest.to_amount ??= rest.amount;
 				if (folder === 'recurring' && rest.type !== 'transfer') delete rest.to_wallet;
 				if (folder === 'wallets' && rest.kind === 'goal' && Array.isArray(rest.categories)) {
@@ -159,12 +157,14 @@ export class Dashboard {
 				if (r.ok && folder === 'categories' && Array.isArray(used_by)) await this.addToWallets(name, used_by, usedBy(rest.kind).map((c) => c.name));
 				return r;
 			},
-			async (path) => {
+			onDone: async (path) => {
 				new Notice(t.created(path.split('/').pop()?.replace(/\.md$/, '') ?? path));
 				const file = this.app.vault.getFileByPath(path);
 				if (file) await this.app.workspace.getLeaf(false).openFile(file);
 			},
-		).open();
+		};
+		const tabs = folder === 'wallets' ? this.walletCategoriesPage() : undefined;
+		new FormModal(this.plugin, t.form.titles[folder], create, ...(tabs ? [tabs] : [])).open();
 	}
 
 	/** Expense and income toggles; a goal wallet only gets income. */
@@ -194,22 +194,36 @@ export class Dashboard {
 		}
 	}
 
-	/** Pick a wallet, then switch its categories on or off (D-002). */
-	private walletCategories(): void {
+	/** Second tab of the wallet modal: choose a wallet, then switch its categories on or off (D-002). */
+	private walletCategoriesPage(): Page | undefined {
 		const s = this.snap;
-		new ChoicePicker(this.app, walletChoices(s, 'income'), t.pickWallet, t.noWallets, (name) => {
+		const wallets = walletChoices(s, 'income');
+		if (!wallets.length) return undefined;
+		const defaults = (name: string) => {
 			const w = s.wallets[name];
-			if (!w) return;
-			const all = Object.values(s.categories).filter((c) => !c.archived && (w.kind !== 'goal' || c.kind === 'income'));
-			new FormModal(
-				this.plugin,
-				`${t.tiles.walletCategories} · ${name}`,
-				{ categories: w.categories.length ? [...w.categories] : all.map((c) => c.name) },
-				() => [this.categoryChecks(w.kind === 'goal', t.form.noneMeansAll)],
-				({ categories }) => this.plugin.writer.setWalletCategories(name, Array.isArray(categories) ? categories : []),
-				() => new Notice(t.saved(name, t.tiles.walletCategories)),
-			).open();
-		}).open();
+			if (!w) return [];
+			if (w.categories.length) return [...w.categories];
+			return Object.values(s.categories).filter((c) => !c.archived && (w.kind !== 'goal' || c.kind === 'income')).map((c) => c.name);
+		};
+		let loaded = '';
+		return {
+			label: t.tiles.walletCategories,
+			values: { wallet: wallets[0]?.name },
+			fields: (v) => {
+				const name = String(v.wallet);
+				// A newly selected wallet starts from its own list.
+				if (name !== loaded) {
+					v.categories = defaults(name);
+					loaded = name;
+				}
+				return [
+					{ key: 'wallet', label: t.wallet, type: 'select', options: Object.fromEntries(wallets.map((c) => [c.name, c.label])) },
+					this.categoryChecks(s.wallets[name]?.kind === 'goal', t.form.noneMeansAll),
+				];
+			},
+			submit: ({ wallet, categories }) => this.plugin.writer.setWalletCategories(String(wallet), Array.isArray(categories) ? categories : []),
+			onDone: () => new Notice(t.saved(loaded, t.tiles.walletCategories)),
+		};
 	}
 
 	/** Pick an expense category, then set its budget per period. */
@@ -220,19 +234,18 @@ export class Dashboard {
 			const cat = s.categories[name];
 			if (!cat) return;
 			let set: number | undefined;
-			new FormModal(
-				this.plugin,
-				`${t.tiles.budget} · ${name}`,
-				{ budget: cat.budget },
-				() => [{ key: 'budget', label: t.form.budget, type: 'number', desc: `${base.code} · ${t.form.emptyRemoves}` }],
-				async ({ budget }) => {
+			new FormModal(this.plugin, `${t.tiles.budget} · ${name}`, {
+				label: t.tiles.budget,
+				values: { budget: cat.budget },
+				fields: () => [{ key: 'budget', label: t.form.budget, type: 'number', desc: `${base.code} · ${t.form.emptyRemoves}` }],
+				submit: async ({ budget }) => {
 					if (budget !== undefined && (typeof budget !== 'number' || budget < 0)) return { ok: false, problems: [t.form.badNumber] };
 					set = budget;
 					await this.plugin.writer.setProperties(cat.path, { budget });
 					return { ok: true, path: cat.path };
 				},
-				() => new Notice(t.budgetSet(name, set === undefined ? '—' : formatMoney(set, base))),
-			).open();
+				onDone: () => new Notice(t.budgetSet(name, set === undefined ? '—' : formatMoney(set, base))),
+			}).open();
 		}).open();
 	}
 
@@ -241,24 +254,23 @@ export class Dashboard {
 		const codes = this.plugin.settings.currencies.map((c) => c.code);
 		const base = this.plugin.settings.baseCurrency;
 		const opts = Object.fromEntries(codes.map((c) => [c, c]));
-		new FormModal(
-			this.plugin,
-			t.tiles.rate,
-			{ from: base, to: codes.find((c) => c !== base) ?? base, date: todayLocal() },
-			() => [
+		new FormModal(this.plugin, t.tiles.rate, {
+			label: t.tiles.rate,
+			values: { from: base, to: codes.find((c) => c !== base) ?? base, date: todayLocal() },
+			fields: () => [
 				{ key: 'from', label: t.form.from, type: 'select', options: opts },
 				{ key: 'to', label: t.form.to, type: 'select', options: opts },
 				{ key: 'rate', label: t.form.rate, type: 'number', desc: t.form.rateDesc },
 				{ key: 'date', label: t.date, type: 'date' },
 			],
-			async ({ from, to, rate, date }) => {
+			submit: async ({ from, to, rate, date }) => {
 				if (typeof rate !== 'number' || rate <= 0 || from === to || !date) return { ok: false, problems: [t.form.badRate] };
 				const path = this.plugin.index.paths.fxRates;
 				await this.plugin.writer.appendFile(path, FX_HEADER, fxCsvLine({ date: String(date), pair: `${String(from)}${String(to)}`, rate, source: 'manual' }));
 				return { ok: true, path };
 			},
-			() => new Notice(t.form.rateAdded),
-		).open();
+			onDone: () => new Notice(t.form.rateAdded),
+		}).open();
 	}
 
 	private openSettings(): void {

@@ -250,6 +250,17 @@
 	text-align: right;
 }
 
+/* Form tabs */
+.tane-tabs .setting-item-control {
+	display: flex;
+	gap: var(--size-4-2);
+	width: 100%;
+}
+
+.tane-tabs button {
+	flex: 1;
+}
+
 /* Form checklists (wallet categories) */
 .tane-checks-group {
 	margin-top: var(--size-4-3);

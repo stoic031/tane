@@ -19,6 +19,15 @@ function numberValue(v: string): number | string | undefined {
 	return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : v;
 }
 
+/** One form; several pages show as tabs. */
+export interface Page {
+	label: string;
+	values: EntityFields;
+	fields: (v: EntityFields) => Field[];
+	submit: (v: EntityFields) => Promise<WriteResult>;
+	onDone: (path: string) => unknown;
+}
+
 /**
  * A small form built from `Setting` rows (docs/ui.md § Dashboard). `fields` is called on every
  * render so a choice (wallet kind, type) can change which rows show. Saving goes through `submit`,
@@ -27,16 +36,24 @@ function numberValue(v: string): number | string | undefined {
 export class FormModal extends Modal {
 	private errorEl: HTMLElement | undefined;
 	private saving = false;
+	private readonly pages: Page[];
+	private active = 0;
 
 	constructor(
 		private readonly plugin: TanePlugin,
 		private readonly title: string,
-		private readonly values: EntityFields,
-		private readonly fields: (v: EntityFields) => Field[],
-		private readonly submit: (v: EntityFields) => Promise<WriteResult>,
-		private readonly onDone: (path: string) => unknown,
+		...pages: Page[]
 	) {
 		super(plugin.app);
+		this.pages = pages;
+	}
+
+	private get page(): Page {
+		return this.pages[this.active] ?? this.pages[0]!;
+	}
+
+	private get values(): EntityFields {
+		return this.page.values;
 	}
 
 	onOpen(): void {
@@ -57,8 +74,20 @@ export class FormModal extends Modal {
 		const el = this.contentEl;
 		const v = this.values;
 		el.empty();
+		if (this.pages.length > 1) {
+			const tabs = new Setting(el).setClass('tane-tabs');
+			this.pages.forEach((p, i) =>
+				tabs.addButton((b) => {
+					b.setButtonText(p.label).onClick(() => {
+						this.active = i;
+						this.render(true);
+					});
+					if (i === this.active) b.setCta();
+				}),
+			);
+		}
 		let first: HTMLInputElement | undefined;
-		for (const f of this.fields(v)) {
+		for (const f of this.page.fields(v)) {
 			if (f.type === 'checks') {
 				this.checks(el, f);
 				continue;
@@ -128,13 +157,14 @@ export class FormModal extends Modal {
 		if (this.saving) return;
 		this.saving = true;
 		try {
-			const r = await this.submit({ ...this.values });
+			const page = this.page;
+			const r = await page.submit({ ...page.values });
 			if (!r.ok) {
 				this.errorEl?.setText(r.problems.join(' · '));
 				return;
 			}
 			this.close();
-			await this.onDone(r.path);
+			await page.onDone(r.path);
 		} catch (e) {
 			await this.plugin.log(`save ${this.title}`, e);
 		} finally {

@@ -131,6 +131,7 @@ export const en = {
 	},
 	form: {
 		titles: { wallets: 'New wallet', categories: 'New category', people: 'New person', recurring: 'New recurring item' } as Record<'wallets' | 'categories' | 'people' | 'recurring', string>,
+		newWalletTab: 'New wallet',
 		icon: 'Icon (emoji)',
 		categories: 'Categories',
 		usedBy: 'Used by wallets',

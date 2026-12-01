@@ -129,6 +129,7 @@ export const vi: Strings = {
 	},
 	form: {
 		titles: { wallets: 'Ví mới', categories: 'Danh mục mới', people: 'Người mới', recurring: 'Khoản định kỳ mới' },
+		newWalletTab: 'Tạo ví',
 		icon: 'Biểu tượng (emoji)',
 		categories: 'Danh mục',
 		usedBy: 'Ví dùng danh mục này',

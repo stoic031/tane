@@ -51,7 +51,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Wallet categories, Budget, Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet (two tabs: New wallet, Wallet categories), Category, Budget, Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
@@ -60,7 +60,7 @@ Wallet, category, person and recurring forms (`src/ui/form-modal.ts`) ask only t
 
 Categories are shared; each wallet switches on the ones it uses (D-002, like the old spreadsheet):
 
-- Wallet categories: pick a wallet, then one toggle per category, grouped Expense / Income (income only for a goal wallet). Checked at first: the wallet's list, or every category when the list is empty. Saving writes the full list; turning every toggle off removes the list, which again means every category.
+- Wallet categories (second tab of the Wallet modal): a wallet dropdown, then one toggle per category, grouped Expense / Income (income only for a goal wallet). Checked at first: the wallet's list, or every category when the list is empty. Saving writes the full list; turning every toggle off removes the list, which again means every category.
 - The new-wallet form has the same toggles (none on: every category).
 - The new-category form has an icon field and "Used by wallets": the wallets that have a list and accept the kind, all on. Wallets with no list already use every category.
 

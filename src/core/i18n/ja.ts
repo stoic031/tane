@@ -129,6 +129,7 @@ export const ja: Strings = {
 	},
 	form: {
 		titles: { wallets: '新しいウォレット', categories: '新しいカテゴリ', people: '新しい人', recurring: '新しい定期項目' },
+		newWalletTab: '新規作成',
 		icon: 'アイコン (絵文字)',
 		categories: 'カテゴリ',
 		usedBy: '使うウォレット',
