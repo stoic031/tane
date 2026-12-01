@@ -1,4 +1,4 @@
-import { Modal, Notice, setIcon } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 import { categoryChoices, walletChoices } from '../core/choices';
 import type { EntityFields, EntityFolder } from '../core/entities';
 import { FX_HEADER, fxCsvLine } from '../core/fx';
@@ -17,17 +17,25 @@ interface Tile {
 	run: () => unknown;
 }
 
-/** The ⊕ ribbon icon: every "add" action and a few tools in one place (docs/ui.md § Dashboard). */
-export class DashboardModal extends Modal {
-	constructor(private readonly plugin: TanePlugin) {
-		super(plugin.app);
+/** Every "add" action and a few tools, the first screen of the Tane panel (docs/ui.md § Dashboard). */
+export class Dashboard {
+	private el!: HTMLElement;
+
+	constructor(
+		private readonly plugin: TanePlugin,
+		private readonly showSummary: () => void,
+	) {}
+
+	private get app() {
+		return this.plugin.app;
 	}
 
-	onOpen(): void {
+	render(el: HTMLElement): void {
+		this.el = el;
 		const p = this.plugin;
 		const tx = (type: TxType) => () => p.openAddModal({ type, date: todayLocal() });
-		this.setTitle(t.dashboard);
 		this.section(t.addSection, [
+			{ icon: 'layout-dashboard', label: t.tiles.summary, run: this.showSummary },
 			{ icon: 'receipt', label: t.tiles.transaction, run: tx('expense') },
 			{ icon: 'arrow-left-right', label: t.tiles.transfer, run: tx('transfer') },
 			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.entity('wallets') },
@@ -44,21 +52,14 @@ export class DashboardModal extends Modal {
 		]);
 	}
 
-	onClose(): void {
-		this.contentEl.empty();
-	}
-
 	private section(title: string, tiles: Tile[]): void {
-		this.contentEl.createEl('h6', { cls: 'tane-dashboard-heading', text: title });
-		const grid = this.contentEl.createDiv({ cls: 'tane-dashboard' });
+		this.el.createEl('h6', { cls: 'tane-dashboard-heading', text: title });
+		const grid = this.el.createDiv({ cls: 'tane-dashboard' });
 		for (const tile of tiles) {
 			const b = grid.createEl('button', { cls: 'tane-tile', attr: { 'aria-label': tile.label } });
 			setIcon(b.createDiv({ cls: 'tane-tile-icon' }), tile.icon);
 			b.createDiv({ cls: 'tane-tile-label', text: tile.label });
-			b.addEventListener('click', () => {
-				this.close();
-				void tile.run();
-			});
+			b.addEventListener('click', () => void tile.run());
 		}
 	}
 

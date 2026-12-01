@@ -6,11 +6,10 @@ Tane is a plugin, not an app inside Obsidian (D-018). It adds a few surfaces bui
 
 | Surface | Obsidian API | Content |
 | --- | --- | --- |
-| Dashboard | `Modal` (⊕ ribbon icon) | Tiles for everything you add, and a few tools; see below (D-020) |
 | Add transaction | `Modal` | One form for logging; see below |
 | Creation forms | `Modal` with `Setting` rows | New wallet, category, person, recurring item, budget, exchange rate |
 | Pickers | `SuggestModal` / `FuzzySuggestModal` | Wallet, category, person: type to filter, like the quick switcher |
-| Overview panel | `ItemView` in the right sidebar | Left to spend today, period income / spending / balance, budgets with pace, to-review box, needs-review list, recurring items due soon |
+| Tane panel | `ItemView` in the right sidebar | Dashboard tiles first (§ Dashboard); the Summary tile shows left to spend today, period income / spending / balance, budgets with pace, to-review box, needs-review list, recurring items due soon (D-020) |
 | Code blocks | `registerMarkdownCodeBlockProcessor('tane')` | The same widgets embedded in any note, e.g. a daily note or a dashboard |
 | Ledger | Bases view `tane-ledger` (`registerBasesView`) | Transactions grouped by day, amounts in their currency, day totals |
 | Generated bases | `.base` files in the root folder | Ready-made filters the user can edit (§ Generated bases) |
@@ -22,9 +21,9 @@ A transaction, wallet, category or person is opened and edited as its note, with
 ## Opening the add-transaction modal
 
 - Command "Add transaction" (command palette; the user can pin it to the mobile toolbar).
-- The Transaction tile in the dashboard (⊕ ribbon icon).
+- The ⊕ ribbon icon (the only ribbon icon), and the Transaction tile in the panel's dashboard.
 - `obsidian://tane?amount=1280&merchant=Lawson&wallet=PayPay` (iOS Shortcuts, widgets, Back Tap). Every parameter is optional and pre-fills the form.
-- A button inside the overview panel and the `today` code block.
+- A button in the `today` widget (panel Summary and code block).
 
 ## Add-transaction modal
 
@@ -50,10 +49,12 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 ## Dashboard
 
-The ⊕ ribbon icon and the command "Open Tane dashboard" open a modal with a grid of tiles (4 per row on desktop, 2 on a phone):
+The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget, Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget, Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
+
+The panel keeps its screen when it re-renders on a new snapshot.
 
 Wallet, category, person and recurring forms (`src/ui/form-modal.ts`) ask only the required properties; rows change with the choice (a credit card adds statement day, payment day and paid-from wallet; a savings goal adds amount and date; a transfer adds the receiving wallet). Save validates with `src/core/entities.ts` (the parsers plus the cross-note rules) and writes through `Writer.createEntity`; a refused write keeps the form open with the reason. On success the new note opens so the rest (icon, aliases, order, wallet categories) is edited with the properties editor. A recurring item gets a new `RC-` id and `next = start`.
 
@@ -69,11 +70,11 @@ today
 
 One widget per block, named on the first line: `today` (left to spend today), `period` (income, spending, balance, saved, savings rate), `budgets` (with pace marker), `review` (to-review with Confirm, needs-review list), `upcoming` (due-soon reminders with Pay / Skip, next 30 days), `spending` (by category), `cashflow` (6 periods), `wallets`, `loans`, `networth`, and on entity notes `wallet`, `category`, `person` (the note the block is in, or a name after the widget: ```` ```tane wallet PayPay ````). Unknown names render a short message, never an error. Blocks re-render when the vault index publishes a new snapshot.
 
-The overview panel shows, top to bottom: today, review, upcoming, period, budgets, spending, wallets, loans, net worth.
+The panel's Summary screen shows, top to bottom: today, review, upcoming, period, budgets, spending, wallets, loans, net worth.
 
 ## Commands
 
-Add transaction · Open Tane dashboard · Open Tane overview · Edit transaction (when a transaction note is open; saving it also clears `review`) · Export transactions to CSV (`<root>/exports/`) · Fetch exchange rates now · Recompute base amounts from the rate table (asks first) · Create missing bases.
+Add transaction · Open Tane (reveals the panel) · Edit transaction (when a transaction note is open; saving it also clears `review`) · Export transactions to CSV (`<root>/exports/`) · Fetch exchange rates now · Recompute base amounts from the rate table (asks first) · Create missing bases.
 
 Known gap: the settings tab is in English only; everything else follows the language setting.
 

@@ -3,7 +3,7 @@ import type { Strings } from './en';
 
 export const ja: Strings = {
 	tane: 'Tane',
-	openOverview: 'Tane の概要を開く',
+	openOverview: 'Tane を開く',
 	addTransaction: '取引を追加',
 	editTransaction: '取引を編集',
 	types: {
@@ -110,11 +110,10 @@ export const ja: Strings = {
 	statusBarLeft: (amount) => `Tane · 今日あと ${amount}`,
 	unknownWidget: (name) => `不明な Tane ウィジェット: ${name}`,
 	// Dashboard and forms
-	dashboard: 'Tane ダッシュボード',
-	openDashboard: 'Tane ダッシュボードを開く',
 	addSection: '追加',
 	toolsSection: 'ツール',
 	tiles: {
+		summary: 'サマリー',
 		transaction: '取引',
 		transfer: '振替',
 		wallet: 'ウォレット',
@@ -160,6 +159,8 @@ export const ja: Strings = {
 		badRate: '異なる 2 通貨と正のレートを選んでください',
 		rateAdded: '為替レートを追加しました',
 	},
+	summary: 'サマリー',
+	back: '戻る',
 	clear: 'クリア',
 	created: (name) => `${name} を作成しました`,
 	budgetSet: (name, amount) => `${name} の予算: ${amount}`,

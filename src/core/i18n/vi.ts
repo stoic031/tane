@@ -3,7 +3,7 @@ import type { Strings } from './en';
 
 export const vi: Strings = {
 	tane: 'Tane',
-	openOverview: 'Mở tổng quan Tane',
+	openOverview: 'Mở Tane',
 	addTransaction: 'Thêm giao dịch',
 	editTransaction: 'Sửa giao dịch',
 	types: {
@@ -110,11 +110,10 @@ export const vi: Strings = {
 	statusBarLeft: (amount) => `Tane · hôm nay còn ${amount}`,
 	unknownWidget: (name) => `Không có widget Tane: ${name}`,
 	// Dashboard and forms
-	dashboard: 'Bảng điều khiển Tane',
-	openDashboard: 'Mở bảng điều khiển Tane',
 	addSection: 'Thêm',
 	toolsSection: 'Công cụ',
 	tiles: {
+		summary: 'Tổng quan',
 		transaction: 'Giao dịch',
 		transfer: 'Chuyển khoản',
 		wallet: 'Ví',
@@ -160,6 +159,8 @@ export const vi: Strings = {
 		badRate: 'Chọn hai tiền tệ khác nhau và tỷ giá dương',
 		rateAdded: 'Đã thêm tỷ giá',
 	},
+	summary: 'Tổng quan',
+	back: 'Quay lại',
 	clear: 'Xoá',
 	created: (name) => `Đã tạo ${name}`,
 	budgetSet: (name, amount) => `Ngân sách ${name}: ${amount}`,

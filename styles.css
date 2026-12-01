@@ -250,7 +250,17 @@
 	text-align: right;
 }
 
-/* Dashboard modal (⊕) */
+/* Panel: dashboard first, summary behind a tile */
+.tane-panel-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.tane-panel-header h4 {
+	margin: 0;
+}
+
 .tane-dashboard-heading {
 	margin: var(--size-4-3) 0 var(--size-4-2);
 	color: var(--text-muted);
@@ -258,12 +268,8 @@
 
 .tane-dashboard {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: var(--size-4-2);
-}
-
-.is-mobile .tane-dashboard {
 	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--size-4-2);
 }
 
 .tane-dashboard .tane-tile {

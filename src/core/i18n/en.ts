@@ -3,7 +3,7 @@ import type { TxType } from '../types';
 
 export const en = {
 	tane: 'Tane',
-	openOverview: 'Open Tane overview',
+	openOverview: 'Open Tane',
 	addTransaction: 'Add transaction',
 	editTransaction: 'Edit transaction',
 	types: {
@@ -112,11 +112,10 @@ export const en = {
 	statusBarLeft: (amount: string) => `Tane · ${amount} left today`,
 	unknownWidget: (name: string) => `Unknown Tane widget: ${name}`,
 	// Dashboard and forms
-	dashboard: 'Tane dashboard',
-	openDashboard: 'Open Tane dashboard',
 	addSection: 'Add',
 	toolsSection: 'Tools',
 	tiles: {
+		summary: 'Summary',
 		transaction: 'Transaction',
 		transfer: 'Transfer',
 		wallet: 'Wallet',
@@ -162,6 +161,8 @@ export const en = {
 		badRate: 'Choose two different currencies and a positive rate',
 		rateAdded: 'Exchange rate added',
 	},
+	summary: 'Summary',
+	back: 'Back',
 	clear: 'Clear',
 	created: (name: string) => `Created ${name}`,
 	budgetSet: (name: string, amount: string) => `Budget for ${name}: ${amount}`,
