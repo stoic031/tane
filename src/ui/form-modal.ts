@@ -10,6 +10,7 @@ export type Field =
 	| { key: string; label: string; type: 'text' | 'number' | 'date'; desc?: string }
 	| { key: string; label: string; type: 'select'; options: Record<string, string> }
 	| { key: string; label: string; type: 'pick'; choices: Choice[]; placeholder: string; empty: string }
+	| { key: string; label: string; type: 'toggle' }
 	| { key: string; label: string; type: 'checks'; desc?: string; groups: { label: string; choices: Choice[] }[] };
 
 /** "152,000" → 152000; empty → undefined; anything else stays text so the parser names the problem. */
@@ -96,7 +97,9 @@ export class FormModal extends Modal {
 			}
 			const row = new Setting(el).setName(f.label);
 			const current = v[f.key] === undefined ? '' : String(v[f.key]);
-			if (f.type === 'select') {
+			if (f.type === 'toggle') {
+				row.addToggle((tg) => tg.setValue(v[f.key] === true).onChange((x) => (v[f.key] = x)));
+			} else if (f.type === 'select') {
 				row.addDropdown((dd) =>
 					dd
 						.addOptions(f.options)

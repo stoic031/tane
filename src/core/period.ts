@@ -111,3 +111,23 @@ export function daysElapsedIncludingToday(p: Period, today: Ymd): number {
 	if (today > p.end) return p.days;
 	return diffDays(p.start, today) + 1;
 }
+
+export type CalendarKind = 'week' | 'month' | 'quarter' | 'year';
+
+/** Calendar week (Monday–Sunday), month, quarter or year holding `date` (budgets, D-021). Key = first day. */
+export function calendarRange(kind: CalendarKind, date: Ymd): Period {
+	const { y, m } = parseYmd(date);
+	let start: Ymd;
+	let next: Ymd;
+	if (kind === 'week') {
+		const weekday = (new Date(toUtc(date)).getUTCDay() + 6) % 7; // Monday = 0
+		start = addDays(date, -weekday);
+		next = addDays(start, 7);
+	} else {
+		const months = kind === 'month' ? 1 : kind === 'quarter' ? 3 : 12;
+		const first = kind === 'year' ? 1 : kind === 'quarter' ? m - ((m - 1) % 3) : m;
+		start = ymd(y, first, 1);
+		next = ymd(y, first + months, 1);
+	}
+	return { key: start, start, end: addDays(next, -1), days: diffDays(start, next) };
+}

@@ -70,7 +70,6 @@ export interface Category {
 	path: string;
 	kind: CategoryKind;
 	parent?: string;
-	budget?: number;
 	icon?: string;
 	order?: number;
 	archived: boolean;
@@ -103,6 +102,26 @@ export interface Recurring {
 	end?: Ymd;
 	next: Ymd;
 	remindDays?: number;
+	archived: boolean;
+}
+
+export const BUDGET_PERIODS = ['week', 'month', 'quarter', 'year', 'custom'] as const;
+export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
+
+/** docs/data-model.md § Budget (D-021). Amount in the base currency. */
+export interface Budget {
+	name: string;
+	path: string;
+	/** Expense category, children included; undefined = all spending. */
+	category?: string;
+	amount: number;
+	period: BudgetPeriod;
+	start: Ymd;
+	/** Custom ranges only. */
+	end?: Ymd;
+	/** Empty = every wallet. */
+	wallets: string[];
+	repeat: boolean;
 	archived: boolean;
 }
 
@@ -143,6 +162,7 @@ export interface Snapshot {
 	categories: Record<string, Category>;
 	people: Record<string, Person>;
 	recurring: Record<string, Recurring>;
+	budgets: Record<string, Budget>;
 	inbox: InboxItem[];
 	fx: FxRow[];
 	problems: Problem[];
@@ -154,6 +174,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 	categories: {},
 	people: {},
 	recurring: {},
+	budgets: {},
 	inbox: [],
 	fx: [],
 	problems: [],

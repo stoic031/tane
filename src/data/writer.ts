@@ -224,9 +224,19 @@ export class Writer {
 			...s.transactions.filter((t) => t.wallet === name || t.toWallet === name).map((t) => t.path),
 			...Object.values(s.recurring).filter((r) => r.wallet === name || r.toWallet === name).map((r) => r.path),
 			...Object.values(s.wallets).filter((x) => x.payFrom === name).map((x) => x.path),
+			...Object.values(s.budgets).filter((b) => b.wallets.includes(name)).map((b) => b.path),
 		];
-		await this.renameAndRelink(w.path, target, name, linking, ['wallet', 'to_wallet', 'pay_from']);
+		await this.renameAndRelink(w.path, target, name, linking, ['wallet', 'to_wallet', 'pay_from', 'wallets']);
 		return { ok: true, path: target };
+	}
+
+	/** New budget note named "<category or All> · <period>", numbered on a clash (D-021). */
+	async createBudget(fields: EntityFields): Promise<WriteResult> {
+		const base = `${typeof fields.category === 'string' && fields.category ? fields.category : 'All'} · ${String(fields.period)}`;
+		const taken = (n: string) => this.snapshot().budgets[n] !== undefined || this.app.vault.getAbstractFileByPath(normalizePath(`${this.paths.budgets}/${n}.md`)) !== null;
+		let name = base;
+		for (let i = 2; taken(name); i++) name = `${base} ${i}`;
+		return this.createEntity('budgets', name, fields);
 	}
 
 	/** Edit a category: name, parent and icon only; the kind never changes (docs/ui.md § Dashboard). */
@@ -235,7 +245,7 @@ export class Writer {
 		const c = s.categories[name];
 		if (!c) return { ok: false, problems: [`Category "${name}" is missing or needs review`] };
 		const newName = edit.newName?.trim() || name;
-		const fields: EntityFields = { kind: c.kind, parent: edit.parent, budget: c.budget, icon: edit.icon };
+		const fields: EntityFields = { kind: c.kind, parent: edit.parent, icon: edit.icon };
 		const problems = [
 			...categoryEditProblems(name, edit.parent, s),
 			...newEntityProblems('categories', newName, fields, s, [], name),
@@ -254,6 +264,7 @@ export class Writer {
 			...Object.values(s.recurring).filter((r) => r.category === name).map((r) => r.path),
 			...Object.values(s.categories).filter((x) => x.parent === name).map((x) => x.path),
 			...Object.values(s.wallets).filter((w) => w.categories.includes(name)).map((w) => w.path),
+			...Object.values(s.budgets).filter((b) => b.category === name).map((b) => b.path),
 		];
 		await this.renameAndRelink(c.path, target, name, linking, ['category', 'parent', 'categories']);
 		return { ok: true, path: target };

@@ -1,4 +1,4 @@
-import { budgets } from '../core/calc/budget';
+import { monthToday } from '../core/calc/budget';
 import { formatMoney } from '../core/money';
 import { daysLeftIncludingToday, periodOf } from '../core/period';
 import { currencyOf } from '../core/settings';
@@ -15,10 +15,11 @@ export function addStatusBar(plugin: TanePlugin): () => void {
 		const s = plugin.settings;
 		const today = todayLocal();
 		const p = periodOf(today, s.periodStartDay);
-		const b = budgets(plugin.index.snapshot.transactions, plugin.index.snapshot.categories, p, today, s);
+		const snap = plugin.index.snapshot;
+		const left = monthToday(Object.values(snap.budgets), snap.transactions, snap.categories, today);
 		item.setText(
-			b.today
-				? t.statusBarLeft(formatMoney(Math.floor(b.today.amount), currencyOf(s, s.baseCurrency)))
+			left
+				? t.statusBarLeft(formatMoney(Math.floor(left.amount), currencyOf(s, s.baseCurrency)))
 				: t.statusBar(daysLeftIncludingToday(p, today)),
 		);
 	};

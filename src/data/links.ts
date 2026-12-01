@@ -2,7 +2,7 @@ import type { App, TFile } from 'obsidian';
 import { type FolderKind, LINK_FIELDS } from '../core/parse';
 import type { TanePaths } from './paths';
 
-const FOLDERS: FolderKind[] = ['transactions', 'wallets', 'categories', 'people', 'recurring', 'inbox'];
+const FOLDERS: FolderKind[] = ['transactions', 'wallets', 'categories', 'people', 'recurring', 'budgets', 'inbox'];
 
 /** Which Tane folder a path is in ('other' outside them). transactions/ includes its year/month subfolders. */
 export function folderOf(paths: TanePaths, path: string): FolderKind | 'other' {

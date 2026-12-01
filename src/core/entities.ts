@@ -1,18 +1,19 @@
 // New wallet, category, person and recurring notes from the dashboard forms (docs/ui.md § Dashboard).
 // Forms hand over properties by their snake_case names, with note names in link fields.
 // Validation reuses the parsers plus the cross-note rules of docs/data-model.md § Rules checked before writing.
-import { type FolderKind, LINK_FIELDS, parseCategory, parsePerson, parseRecurring, parseWallet, type Parsed, type RawNote } from './parse';
+import { type FolderKind, LINK_FIELDS, parseBudget, parseCategory, parsePerson, parseRecurring, parseWallet, type Parsed, type RawNote } from './parse';
 import type { Props } from './serialize';
 import { type Snapshot, WALLET_ACCEPTS, type WalletKind } from './types';
 
-export type EntityFolder = 'wallets' | 'categories' | 'people' | 'recurring';
-export type EntityFields = Record<string, string | number | string[] | undefined>;
+export type EntityFolder = 'wallets' | 'categories' | 'people' | 'recurring' | 'budgets';
+export type EntityFields = Record<string, string | number | boolean | string[] | undefined>;
 
 const PARSERS: Record<EntityFolder, (n: RawNote) => Parsed<unknown>> = {
 	wallets: parseWallet,
 	categories: parseCategory,
 	people: parsePerson,
 	recurring: parseRecurring,
+	budgets: parseBudget,
 };
 
 // Characters Obsidian refuses in file names or that break wikilinks.
@@ -37,7 +38,7 @@ export function newEntityProblems(folder: EntityFolder, name: string, fields: En
 	if (!n) return ['Enter a name'];
 	const problems: string[] = [];
 	if (BAD_NAME.test(n) || n.startsWith('.')) problems.push(`The name cannot contain the character ${n.match(BAD_NAME)?.[0] ?? '.'}`);
-	const taken = Object.keys(folder === 'people' ? s.people : folder === 'recurring' ? s.recurring : s[folder]);
+	const taken = Object.keys(s[folder]);
 	if (taken.some((x) => x !== self && x.toLowerCase() === n.toLowerCase())) problems.push(`"${n}" already exists`);
 
 	// Resolve link fields the way the data layer does, against the current snapshot.
@@ -64,6 +65,10 @@ export function newEntityProblems(folder: EntityFolder, name: string, fields: En
 		const p = s.categories[String(fields.parent)];
 		if (p && p.kind !== fields.kind) problems.push(`parent "${p.name}" is ${p.kind}, this category is ${String(fields.kind)}`);
 		if (p?.parent !== undefined) problems.push(`parent "${p.name}" is itself a child; two levels at most`);
+	}
+	if (folder === 'budgets') {
+		const c = fields.category ? s.categories[String(fields.category)] : undefined;
+		if (c && c.kind !== 'expense') problems.push(`category "${c.name}" is income; budgets are for spending`);
 	}
 	if (folder === 'recurring') {
 		const type = String(fields.type);

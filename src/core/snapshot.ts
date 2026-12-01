@@ -1,9 +1,9 @@
 // Parsed notes → one consistent Snapshot. Applies the rules of docs/data-model.md:
 // a note that fails parsing or a rule goes to `problems` and counts in no totals.
-import { parseCategory, parseInboxItem, parsePerson, parseRecurring, parseTransaction, parseWallet, type RawNote } from './parse';
+import { parseBudget, parseCategory, parseInboxItem, parsePerson, parseRecurring, parseTransaction, parseWallet, type RawNote } from './parse';
 import { loansByPerson } from './calc/loans';
 import { inboxDraft } from './guess';
-import { type Category, type FxRow, type Problem, type Recurring, type Snapshot, type Transaction, type Wallet, WALLET_ACCEPTS } from './types';
+import { type Budget, type Category, type FxRow, type Problem, type Recurring, type Snapshot, type Transaction, type Wallet, WALLET_ACCEPTS } from './types';
 
 export { WALLET_ACCEPTS };
 
@@ -140,7 +140,21 @@ export function buildSnapshot(notes: readonly RawNote[], fx: readonly FxRow[], e
 	}
 	transactions.sort((a, b) => (a.date === b.date ? (a.created ?? '').localeCompare(b.created ?? '') : a.date.localeCompare(b.date)));
 
-	const snap: Snapshot = { transactions, wallets, categories, people, recurring, inbox: [], fx: [...fx], problems };
+	// Budgets: an expense category (or none = all spending) and wallets that exist.
+	const budgets: Record<string, Budget> = {};
+	for (const { value: b } of parsed('budgets', parseBudget)) {
+		const msgs: string[] = [];
+		if (b.category !== undefined) {
+			const c = categories[b.category];
+			if (!c) msgs.push(`category "${b.category}" is missing or needs review`);
+			else if (c.kind !== 'expense') msgs.push(`category "${c.name}" is income; budgets are for spending`);
+		}
+		for (const w of b.wallets) if (!wallets[w]) msgs.push(`wallet "${w}" is missing or needs review`);
+		if (msgs.length) fail(b.path, msgs);
+		else budgets[b.name] = b;
+	}
+
+	const snap: Snapshot = { transactions, wallets, categories, people, recurring, budgets, inbox: [], fx: [...fx], problems };
 
 	// Inbox notes Tane cannot turn into a transaction stay in place and are listed (docs/data-model.md § Inbox note).
 	for (const item of parsed('inbox', parseInboxItem).map((x) => x.value)) {

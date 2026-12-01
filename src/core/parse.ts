@@ -4,6 +4,8 @@
 import { isId } from './ids';
 import { parseYmd, type Ymd } from './period';
 import {
+	type Budget,
+	BUDGET_PERIODS,
 	type Category,
 	type Every,
 	type InboxItem,
@@ -17,7 +19,7 @@ import {
 	type Wallet,
 } from './types';
 
-export type FolderKind = 'transactions' | 'wallets' | 'categories' | 'people' | 'recurring' | 'inbox';
+export type FolderKind = 'transactions' | 'wallets' | 'categories' | 'people' | 'recurring' | 'budgets' | 'inbox';
 
 export interface RawNote {
 	path: string;
@@ -39,6 +41,7 @@ export const LINK_FIELDS: Record<string, FolderKind> = {
 	categories: 'categories',
 	person: 'people',
 	recurring: 'recurring',
+	wallets: 'wallets',
 };
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; problems: string[] };
@@ -259,12 +262,10 @@ export function parseCategory(note: RawNote): Parsed<Category> {
 		path: note.path,
 		kind: r.oneOf('kind', ['expense', 'income'] as const, true) ?? 'expense',
 		parent: r.link('parent'),
-		budget: r.num('budget'),
 		icon: r.str('icon'),
 		order: r.num('order'),
 		archived: r.bool('archived'),
 	};
-	if (value.budget !== undefined && value.budget < 0) r.problems.push('budget must not be negative');
 	if (value.parent === note.name) r.problems.push('parent must be another category');
 	return r.result(value);
 }
@@ -305,6 +306,27 @@ export function parseRecurring(note: RawNote): Parsed<Recurring> {
 		value.toAmount = r.num('to_amount', true);
 	}
 	if (type === 'repay' || type === 'collect') value.person = r.link('person', true);
+	return r.result(value);
+}
+
+export function parseBudget(note: RawNote): Parsed<Budget> {
+	const r = new Reader(note.fm);
+	const amount = r.num('amount', true);
+	if (amount !== undefined && amount <= 0) r.problems.push('amount must be positive');
+	const period = r.oneOf('period', BUDGET_PERIODS, true) ?? 'month';
+	const value: Budget = {
+		name: note.name,
+		path: note.path,
+		category: r.link('category'),
+		amount: amount ?? 0,
+		period,
+		start: r.date('start', true) ?? '',
+		end: period === 'custom' ? r.date('end', true) : undefined,
+		wallets: r.links('wallets'),
+		repeat: period !== 'custom' && r.bool('repeat'),
+		archived: r.bool('archived'),
+	};
+	if (value.end !== undefined && value.start && value.end < value.start) r.problems.push('end must not be before start');
 	return r.result(value);
 }
 

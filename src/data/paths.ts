@@ -9,6 +9,7 @@ export interface TanePaths {
 	categories: string;
 	people: string;
 	recurring: string;
+	budgets: string;
 	inbox: string;
 	system: string;
 	fxRates: string;
@@ -25,6 +26,7 @@ export function tanePaths(rootFolder: string): TanePaths {
 		categories: join('categories'),
 		people: join('people'),
 		recurring: join('recurring'),
+		budgets: join('budgets'),
 		inbox: join('inbox'),
 		system: join('system'),
 		fxRates: join('system', 'fx-rates.csv'),

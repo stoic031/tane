@@ -1,6 +1,7 @@
 // Widgets for a wallet, category or person note: ```tane wallet``` inside that note (docs/ui.md § Code blocks).
 import { walletBalance } from '../../core/calc/balance';
-import { budgetStatus, expectedSpend } from '../../core/calc/budget';
+import { budgetTab } from '../../core/calc/budget';
+import { budgetList } from '../budgets';
 import { cardStatus } from '../../core/calc/credit';
 import { categorySpending } from '../../core/calc/flow';
 import { goalStatus } from '../../core/calc/goal';
@@ -59,10 +60,10 @@ export function categoryWidget(el: HTMLElement, ctx: WidgetCtx): void {
 	const spent = categorySpending(cat.name, ctx.snap.transactions, p, ctx.snap.categories);
 	const c = card(el, `${cat.icon ?? ''} ${cat.name}`.trim());
 	muted(c, t.period(p.key));
-	if (cat.budget !== undefined) {
-		row(c, t.spending, t.budgetLine(money(ctx, spent), money(ctx, cat.budget)));
-		bar(c, cat.budget > 0 ? spent / cat.budget : 1, budgetStatus(spent, cat.budget, ctx.plugin.settings.budgetWarnPct), cat.budget > 0 ? expectedSpend(cat.budget, p, ctx.today) / cat.budget : undefined);
-	} else row(c, cat.kind === 'income' ? t.income : t.spending, money(ctx, spent));
+	row(c, cat.kind === 'income' ? t.income : t.spending, money(ctx, spent));
+	const s = ctx.snap;
+	const own = budgetTab(Object.values(s.budgets).filter((b) => b.category === cat.name), s.transactions, s.categories, 'month', ctx.today, ctx.plugin.settings.budgetWarnPct);
+	budgetList(c, ctx, own.items, true);
 	recent(el, ctx, ctx.snap.transactions.filter((x) => x.category === cat.name || (x.category !== undefined && ctx.snap.categories[x.category]?.parent === cat.name)));
 }
 

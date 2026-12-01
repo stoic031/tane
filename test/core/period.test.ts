@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addDays,
+	calendarRange,
 	daysElapsedIncludingToday,
 	daysLeftIncludingToday,
 	diffDays,
@@ -97,5 +98,18 @@ describe('day counts', () => {
 	it('rejects impossible dates', () => {
 		expect(() => parseYmd('2026-02-30')).toThrow(RangeError);
 		expect(() => parseYmd('26-2-3')).toThrow(RangeError);
+	});
+});
+
+describe('calendarRange', () => {
+	it('week is Monday to Sunday: Wednesday 2026-12-02 → 2026-11-30 … 2026-12-06', () => {
+		expect(calendarRange('week', '2026-12-02')).toEqual({ key: '2026-11-30', start: '2026-11-30', end: '2026-12-06', days: 7 });
+		expect(calendarRange('week', '2026-12-06').start).toBe('2026-11-30');
+	});
+
+	it('month, quarter and year follow the calendar', () => {
+		expect(calendarRange('month', '2026-02-10')).toMatchObject({ start: '2026-02-01', end: '2026-02-28', days: 28 });
+		expect(calendarRange('quarter', '2026-12-02')).toMatchObject({ start: '2026-10-01', end: '2026-12-31', days: 92 });
+		expect(calendarRange('year', '2026-12-02')).toMatchObject({ start: '2026-01-01', end: '2026-12-31', days: 365 });
 	});
 });

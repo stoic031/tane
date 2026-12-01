@@ -10,7 +10,7 @@ export interface TaneSettings {
 	baseCurrency: string;
 	secondCurrency: string;
 	currencies: Currency[];
-	/** Overall budget per period in the base currency; undefined = sum of category budgets. */
+	/** Schema 1 only: moved to an "All · month" budget note by the migration, then cleared (D-021). */
 	totalBudget?: number;
 	budgetWarnPct: number;
 	defaultRemindDays: number;
@@ -41,7 +41,7 @@ export const DEFAULT_SETTINGS: TaneSettings = {
 	language: 'auto',
 	openOnStartup: false,
 	fxProvider: 'none',
-	schemaVersion: 1,
+	schemaVersion: 2,
 };
 
 export function currencyOf(settings: Pick<TaneSettings, 'currencies'>, code: string): Currency {

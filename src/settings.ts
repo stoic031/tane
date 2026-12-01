@@ -123,17 +123,6 @@ export class TaneSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName('Budgets').setHeading();
 
 		new Setting(containerEl)
-			.setName('Overall budget per period')
-			.setDesc(`In ${s.baseCurrency}. Empty: the sum of your category budgets.`)
-			.addText((text) =>
-				text.setValue(s.totalBudget === undefined ? '' : String(s.totalBudget)).onChange(async (v) => {
-					s.totalBudget = v.trim() === '' ? undefined : parseAmount(v);
-					await this.save(false);
-					this.plugin.refreshViews();
-				}),
-			);
-
-		new Setting(containerEl)
 			.setName('Warning threshold')
 			.setDesc('Percent of a budget at which it turns to a warning.')
 			.addSlider((sl) =>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCategory, parseInboxItem, parseRecurring, parseTransaction, parseWallet } from '../../src/core/parse';
+import { parseBudget, parseCategory, parseInboxItem, parseRecurring, parseTransaction, parseWallet } from '../../src/core/parse';
 import { category, L, tx, wallet } from './fake';
 
 describe('parseTransaction', () => {
@@ -75,9 +75,9 @@ describe('parseWallet', () => {
 });
 
 describe('parseCategory', () => {
-	it('kind and optional parent and budget', () => {
-		const r = parseCategory(category('Eating out', { parent: L('Food', 'categories'), budget: 40000 }));
-		expect(r.ok && r.value).toMatchObject({ kind: 'expense', parent: 'Food', budget: 40000 });
+	it('kind and optional parent', () => {
+		const r = parseCategory(category('Eating out', { parent: L('Food', 'categories') }));
+		expect(r.ok && r.value).toMatchObject({ kind: 'expense', parent: 'Food' });
 		expect(parseCategory(category('X', { kind: 'other' })).ok).toBe(false);
 	});
 });
@@ -120,5 +120,25 @@ describe('parseInboxItem', () => {
 
 	it('no amount → problem', () => {
 		expect(parseInboxItem({ path: 'p', name: 'a', folder: 'inbox', fm: { merchant: 'Lawson' } }).ok).toBe(false);
+	});
+});
+
+describe('parseBudget', () => {
+	const note = (fm: Record<string, unknown>) => ({ path: 'Tane/budgets/x.md', name: 'x', folder: 'budgets' as const, fm });
+
+	it('Eating out 40,000 a month for PayPay, repeating', () => {
+		const r = parseBudget(note({ category: L('Eating out', 'categories'), amount: 40000, period: 'month', start: '2026-12-01', wallets: [L('PayPay')], repeat: true }));
+		expect(r.ok && r.value).toMatchObject({ category: 'Eating out', amount: 40000, period: 'month', wallets: ['PayPay'], repeat: true });
+	});
+
+	it('a custom range needs an end not before its start', () => {
+		expect(parseBudget(note({ amount: 1, period: 'custom', start: '2026-12-05' })).ok).toBe(false);
+		expect(parseBudget(note({ amount: 1, period: 'custom', start: '2026-12-05', end: '2026-12-01' })).ok).toBe(false);
+		expect(parseBudget(note({ amount: 1, period: 'custom', start: '2026-12-01', end: '2026-12-05' })).ok).toBe(true);
+	});
+
+	it('amount must be positive and the period known', () => {
+		expect(parseBudget(note({ amount: 0, period: 'month', start: '2026-12-01' })).ok).toBe(false);
+		expect(parseBudget(note({ amount: 1, period: 'fortnight', start: '2026-12-01' })).ok).toBe(false);
 	});
 });

@@ -51,7 +51,7 @@ describe('newEntityProblems', () => {
 	});
 
 	it('a category parent must be top level and of the same kind', () => {
-		expect(problems('categories', 'Groceries', { kind: 'expense', parent: 'Food', budget: 30000 })).toBe('');
+		expect(problems('categories', 'Groceries', { kind: 'expense', parent: 'Food' })).toBe('');
 		expect(problems('categories', 'Snacks', { kind: 'expense', parent: 'Eating out' })).toMatch(/two levels/);
 		expect(problems('categories', 'Bonus', { kind: 'income', parent: 'Food' })).toMatch(/kind|expense/);
 	});
@@ -120,7 +120,7 @@ describe('entityProperties', () => {
 	});
 
 	it('wraps link fields, drops empty values, keeps order', () => {
-		expect(entityProperties({ kind: 'expense', parent: 'Food', budget: undefined, icon: '' }, (n) => n)).toEqual([
+		expect(entityProperties({ kind: 'expense', parent: 'Food', order: undefined, icon: '' }, (n) => n)).toEqual([
 			['kind', 'expense'],
 			['parent', { link: 'Food' }],
 		]);

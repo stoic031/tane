@@ -1,6 +1,7 @@
 // Overview widgets (docs/ui.md § Surfaces). Each renders from the snapshot; none writes.
 import { walletBalance } from '../../core/calc/balance';
-import { budgets } from '../../core/calc/budget';
+import { budgetTab, monthToday } from '../../core/calc/budget';
+import { budgetList } from '../budgets';
 import { cashflowPeriods, periodFlow, savedInPeriod, spendingByCategory } from '../../core/calc/flow';
 import { loansByPerson } from '../../core/calc/loans';
 import { netWorth } from '../../core/calc/networth';
@@ -13,11 +14,11 @@ const period = (ctx: WidgetCtx) => periodOf(ctx.today, ctx.plugin.settings.perio
 export function todayWidget(el: HTMLElement, ctx: WidgetCtx): void {
 	const c = card(el);
 	c.addClass('tane-today');
-	const b = budgets(ctx.snap.transactions, ctx.snap.categories, period(ctx), ctx.today, ctx.plugin.settings);
+	const left = monthToday(Object.values(ctx.snap.budgets), ctx.snap.transactions, ctx.snap.categories, ctx.today);
 	c.createDiv({ cls: 'tane-card-label', text: t.leftToday });
-	if (b.today) {
-		c.createDiv({ cls: 'tane-big', text: money(ctx, Math.floor(b.today.amount)) });
-		muted(c, t.leftTodayNote(b.today.daysLeft));
+	if (left) {
+		c.createDiv({ cls: 'tane-big', text: money(ctx, Math.floor(left.amount)) });
+		muted(c, t.leftTodayNote(left.daysLeft));
 	} else muted(c, t.noBudget);
 	button(c, t.addTransaction, () => ctx.plugin.openAddModal({ type: 'expense', date: ctx.today }), true).addClass('tane-add-button');
 }
@@ -37,16 +38,10 @@ export function periodWidget(el: HTMLElement, ctx: WidgetCtx): void {
 
 export function budgetsWidget(el: HTMLElement, ctx: WidgetCtx): void {
 	const c = card(el, t.budgets);
-	const p = period(ctx);
-	const b = budgets(ctx.snap.transactions, ctx.snap.categories, p, ctx.today, ctx.plugin.settings);
-	const lines = b.overall ? [{ ...b.overall, name: t.overall }, ...b.items] : b.items;
-	if (lines.length === 0) return muted(c, t.noBudgets);
-	for (const l of lines) {
-		const item = c.createDiv({ cls: 'tane-budget' });
-		row(item, l.name, t.budgetLine(money(ctx, l.spent), money(ctx, l.limit)));
-		bar(item, l.limit > 0 ? l.spent / l.limit : 1, l.status, l.limit > 0 ? l.expected / l.limit : undefined);
-		if (l.spent > l.expected && l.status !== 'over') muted(item, t.aheadOfPace);
-	}
+	const s = ctx.snap;
+	const tab = budgetTab(Object.values(s.budgets), s.transactions, s.categories, 'month', ctx.today, ctx.plugin.settings.budgetWarnPct);
+	if (tab.items.length === 0) return muted(c, t.noBudgets);
+	budgetList(c, ctx, tab.items);
 }
 
 export function spendingWidget(el: HTMLElement, ctx: WidgetCtx): void {

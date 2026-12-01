@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, type TaneSettings } from './core/settings';
 import { VaultIndex } from './data/index';
 import { catchUp, fetchRates, type JobDeps, processInbox, staleBaseAmounts } from './data/jobs';
 import { logError } from './data/log';
+import { migrateBudgets } from './data/migrate';
 import { Writer } from './data/writer';
 import { TaneSettingTab } from './settings';
 import { AddTransactionModal } from './ui/add-modal';
@@ -78,6 +79,7 @@ export default class TanePlugin extends Plugin {
 			);
 			this.updateStatusBar = addStatusBar(this);
 			await this.index.rebuild();
+			await this.migrate();
 			await this.createBases(false);
 			await this.runCatchUp();
 			await this.runFxJob(false);
@@ -85,6 +87,18 @@ export default class TanePlugin extends Plugin {
 			else await this.ensureView();
 		} catch (e) {
 			await this.log('startup', e);
+		}
+	}
+
+	/** One-time data migrations (docs/data-model.md § Settings, schemaVersion). */
+	private async migrate(): Promise<void> {
+		if (this.settings.schemaVersion >= 2) return;
+		try {
+			await migrateBudgets(this.app, this.index.paths, this.writer, this.settings, todayLocal());
+			await this.saveSettings();
+			await this.index.rebuild();
+		} catch (e) {
+			await this.log('migrate budgets', e);
 		}
 	}
 

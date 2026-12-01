@@ -1,28 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { budgetStatus, budgets, expectedSpend, leftToSpendToday, overallLimit } from '../../../src/core/calc/budget';
-import { periodByKey } from '../../../src/core/period';
+import { activeBudgets, budgetSpent, budgetStatus, budgetTab, expectedSpend, leftToSpendToday, monthToday } from '../../../src/core/calc/budget';
+import { calendarRange } from '../../../src/core/period';
+import type { Budget } from '../../../src/core/types';
 import { c, t } from './helpers';
 
-describe('overallLimit', () => {
-	it('totalBudget wins', () => {
-		expect(overallLimit({ Food: c('Food', { budget: 1 }) }, 150000)).toBe(150000);
-	});
-
-	it('top-level budgets plus child budgets whose parent has none', () => {
-		const cats = {
-			Food: c('Food', { budget: 60000 }),
-			'Eating out': c('Eating out', { parent: 'Food', budget: 40000 }),
-			Fun: c('Fun'),
-			Games: c('Games', { parent: 'Fun', budget: 5000 }),
-			Salary: c('Salary', { kind: 'income', budget: 999 }),
-		};
-		expect(overallLimit(cats, undefined)).toBe(65000);
-	});
-
-	it('no budgets at all → undefined', () => {
-		expect(overallLimit({ Food: c('Food') }, undefined)).toBeUndefined();
-	});
-});
+const b = (name: string, fields: Partial<Budget> = {}): Budget => ({ name, path: '', amount: 40000, period: 'month', start: '2026-11-01', wallets: [], repeat: true, archived: false, ...fields });
+const cats = { Food: c('Food'), 'Eating out': c('Eating out', { parent: 'Food' }), Rent: c('Rent') };
+const lunch = t('expense', 'PayPay', 1280, { category: 'Eating out', date: '2026-12-02' });
 
 describe('budgetStatus', () => {
 	it('normal below the threshold, warning from it to 100%, over above', () => {
@@ -34,10 +18,10 @@ describe('budgetStatus', () => {
 });
 
 describe('expectedSpend (pace)', () => {
-	it('limit × days elapsed including today ÷ days in period', () => {
-		const p = periodByKey('2026-11', 25); // 31 days
-		expect(expectedSpend(31000, p, '2026-10-25')).toBe(1000);
-		expect(expectedSpend(31000, p, '2026-11-09')).toBe(16000);
+	it('limit × days elapsed including today ÷ days in the range', () => {
+		const r = calendarRange('month', '2026-12-01'); // 31 days
+		expect(expectedSpend(31000, r, '2026-12-01')).toBe(1000);
+		expect(expectedSpend(31000, r, '2026-12-16')).toBe(16000);
 	});
 });
 
@@ -52,17 +36,76 @@ describe('leftToSpendToday', () => {
 	});
 });
 
-describe('budgets', () => {
-	it('per category and overall for the period', () => {
-		const p = periodByKey('2026-11', 25);
-		const cats = { Food: c('Food', { budget: 60000 }), 'Eating out': c('Eating out', { parent: 'Food', budget: 40000 }) };
-		const txs = [t('expense', 'PayPay', 30000, { category: 'Eating out', date: '2026-11-01' }), t('expense', 'PayPay', 20000, { category: 'Food', date: '2026-11-02' })];
-		const r = budgets(txs, cats, p, '2026-11-09', { totalBudget: undefined, budgetWarnPct: 80 });
-		expect(r.items.map((b) => [b.name, b.spent, b.status])).toEqual([
-			['Eating out', 30000, 'normal'],
-			['Food', 50000, 'warning'],
+describe('activeBudgets', () => {
+	const today = '2026-12-02';
+
+	it('a repeating monthly budget applies to December with December as its range', () => {
+		const [a] = activeBudgets([b('Eating out · month', { category: 'Eating out' })], 'month', today);
+		expect(a?.range).toMatchObject({ start: '2026-12-01', end: '2026-12-31' });
+	});
+
+	it('a one-off November budget is over in December; one not started yet is not shown', () => {
+		expect(activeBudgets([b('Nov', { repeat: false })], 'month', today)).toEqual([]);
+		expect(activeBudgets([b('Jan', { start: '2027-01-01' })], 'month', today)).toEqual([]);
+	});
+
+	it('custom ranges apply between start and end; other tabs are separate', () => {
+		const trip = b('Trip', { period: 'custom', start: '2026-11-28', end: '2026-12-05' });
+		expect(activeBudgets([trip], 'custom', today)[0]?.range).toMatchObject({ start: '2026-11-28', end: '2026-12-05', days: 8 });
+		expect(activeBudgets([trip], 'month', today)).toEqual([]);
+	});
+
+	it('archived budgets are left out', () => {
+		expect(activeBudgets([b('Old', { archived: true })], 'month', today)).toEqual([]);
+	});
+});
+
+describe('budgetSpent', () => {
+	const r = calendarRange('month', '2026-12-02');
+
+	it('Eating out 40,000 with lunch 1,280 → spent 1,280 (children count for Food too)', () => {
+		expect(budgetSpent(b('x', { category: 'Eating out' }), r, [lunch], cats)).toBe(1280);
+		expect(budgetSpent(b('x', { category: 'Food' }), r, [lunch], cats)).toBe(1280);
+		expect(budgetSpent(b('x', { category: 'Rent' }), r, [lunch], cats)).toBe(0);
+	});
+
+	it('a wallet filter leaves other wallets out; refunds subtract', () => {
+		const refund = t('expense', 'Card', -500, { category: 'Eating out', date: '2026-12-03' });
+		expect(budgetSpent(b('x', { wallets: ['Card'] }), r, [lunch, refund], cats)).toBe(-500);
+		expect(budgetSpent(b('x'), r, [lunch, refund], cats)).toBe(780);
+	});
+});
+
+describe('budgetTab', () => {
+	const today = '2026-12-02';
+
+	it('category budgets add up: 40,000 + 85,000, spent 1,280, left 123,720, 30 days left', () => {
+		const tab = budgetTab([b('Eating out', { category: 'Eating out' }), b('Rent', { category: 'Rent', amount: 85000 })], [lunch], cats, 'month', today, 80);
+		expect(tab).toMatchObject({ total: 125000, spent: 1280, left: 123720, daysLeft: 30 });
+		expect(tab.items.map((i) => [i.name, i.spent])).toEqual([
+			['Eating out', 1280],
+			['Rent', 0],
 		]);
-		expect(r.overall).toMatchObject({ limit: 60000, spent: 50000 });
-		expect(r.today).toMatchObject({ daysLeft: 16, amount: 625 });
+	});
+
+	it('an "All" budget wins over the sum of category budgets', () => {
+		const tab = budgetTab([b('All', { amount: 150000 }), b('Eating out', { category: 'Eating out' })], [lunch], cats, 'month', today, 80);
+		expect(tab).toMatchObject({ total: 150000, spent: 1280 });
+	});
+
+	it('no budgets in the tab → zeros and no items', () => {
+		expect(budgetTab([], [lunch], cats, 'week', today, 80)).toMatchObject({ total: 0, spent: 0, items: [] });
+	});
+});
+
+describe('monthToday', () => {
+	it('150,000 for December, 90,000 spent before today, lunch today: (150,000 − 90,000) ÷ 30 − 1,280 = 720', () => {
+		const before = t('expense', 'PayPay', 90000, { category: 'Rent', date: '2026-12-01' });
+		const r = monthToday([b('All', { amount: 150000 })], [before, lunch], cats, '2026-12-02');
+		expect(r).toEqual({ amount: 720, daysLeft: 30 });
+	});
+
+	it('no monthly budget → undefined', () => {
+		expect(monthToday([], [lunch], cats, '2026-12-02')).toBeUndefined();
 	});
 });

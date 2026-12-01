@@ -3,13 +3,10 @@ import { walletBalance } from '../core/calc/balance';
 import { categoryChoices, walletChoices } from '../core/choices';
 import type { EntityFields, EntityFolder } from '../core/entities';
 import { FX_HEADER, fxCsvLine } from '../core/fx';
-import { formatMoney } from '../core/money';
-import { currencyOf } from '../core/settings';
 import type { TxType } from '../core/types';
 import type TanePlugin from '../main';
 import { type Field, FormModal, type Page } from './form-modal';
 import { t } from './i18n';
-import { ChoicePicker } from './pickers';
 import { todayLocal } from './time';
 
 interface Tile {
@@ -24,7 +21,7 @@ export class Dashboard {
 
 	constructor(
 		private readonly plugin: TanePlugin,
-		private readonly showSummary: () => void,
+		private readonly show: (screen: 'summary' | 'budgets') => void,
 	) {}
 
 	private get app() {
@@ -36,12 +33,12 @@ export class Dashboard {
 		const p = this.plugin;
 		const tx = (type: TxType) => () => p.openAddModal({ type, date: todayLocal() });
 		this.section(t.addSection, [
-			{ icon: 'layout-dashboard', label: t.tiles.summary, run: this.showSummary },
+			{ icon: 'layout-dashboard', label: t.tiles.summary, run: () => this.show('summary') },
 			{ icon: 'receipt', label: t.tiles.transaction, run: tx('expense') },
 			{ icon: 'arrow-left-right', label: t.tiles.transfer, run: tx('transfer') },
 			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.entity('wallets') },
 			{ icon: 'tag', label: t.tiles.category, run: () => this.entity('categories') },
-			{ icon: 'gauge', label: t.tiles.budget, run: () => this.budget() },
+			{ icon: 'gauge', label: t.tiles.budget, run: () => this.show('budgets') },
 			{ icon: 'user', label: t.tiles.person, run: () => this.entity('people') },
 			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.entity('recurring') },
 		]);
@@ -69,7 +66,7 @@ export class Dashboard {
 	}
 
 	/** New wallet, category, person or recurring note; required fields only, then the note opens. */
-	private entity(folder: EntityFolder): void {
+	private entity(folder: Exclude<EntityFolder, 'budgets'>): void {
 		const s = this.snap;
 		const settings = this.plugin.settings;
 		const name: Field = { key: 'name', label: t.form.name, type: 'text' };
@@ -92,7 +89,7 @@ export class Dashboard {
 				.filter((w) => !w.archived && w.categories.length > 0 && (kind === 'income' || w.kind !== 'goal'))
 				.map((w) => ({ name: w.name, label: w.icon ? `${w.icon} ${w.name}` : w.name }));
 
-		const forms: Record<EntityFolder, { values: EntityFields; fields: (v: EntityFields) => Field[] }> = {
+		const forms: Record<Exclude<EntityFolder, 'budgets'>, { values: EntityFields; fields: (v: EntityFields) => Field[] }> = {
 			wallets: {
 				values: { kind: 'basic', currency: settings.baseCurrency, opening_balance: 0, opening_date: todayLocal() },
 				fields: (v) => [
@@ -112,7 +109,6 @@ export class Dashboard {
 					name,
 					{ key: 'kind', label: t.form.kind, type: 'select', options: { expense: t.types.expense, income: t.types.income } },
 					pick('parent', t.form.parent, categoryChoices(s, undefined, v.kind === 'income' ? 'income' : 'expense').filter((c) => !s.categories[c.name]?.parent), false),
-					...(v.kind === 'expense' ? [num('budget', t.form.budget, settings.baseCurrency)] : []),
 					icon,
 					{ key: 'used_by', label: t.form.usedBy, type: 'checks', desc: t.form.usedByDesc, groups: [{ label: '', choices: usedBy(v.kind) }] },
 				],
@@ -325,29 +321,6 @@ export class Dashboard {
 				},
 			],
 		};
-	}
-
-	/** Pick an expense category, then set its budget per period. */
-	private budget(): void {
-		const s = this.snap;
-		const base = currencyOf(this.plugin.settings, this.plugin.settings.baseCurrency);
-		new ChoicePicker(this.app, categoryChoices(s, undefined, 'expense'), t.pickCategory, t.noCategories, (name) => {
-			const cat = s.categories[name];
-			if (!cat) return;
-			let set: number | undefined;
-			new FormModal(this.plugin, `${t.tiles.budget} · ${name}`, {
-				label: t.tiles.budget,
-				values: { budget: cat.budget },
-				fields: () => [{ key: 'budget', label: t.form.budget, type: 'number', desc: `${base.code} · ${t.form.emptyRemoves}` }],
-				submit: async ({ budget }) => {
-					if (budget !== undefined && (typeof budget !== 'number' || budget < 0)) return { ok: false, problems: [t.form.badNumber] };
-					set = budget;
-					await this.plugin.writer.setProperties(cat.path, { budget });
-					return { ok: true, path: cat.path };
-				},
-				onDone: () => new Notice(t.budgetSet(name, set === undefined ? '—' : formatMoney(set, base))),
-			}).open();
-		}).open();
 	}
 
 	/** Add an exchange rate by hand (same as in settings; manual rates win over fetched ones). */

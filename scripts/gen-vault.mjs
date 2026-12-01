@@ -48,7 +48,10 @@ for (const [name, currency] of Object.entries(wallets)) {
 	note(`wallets/${name}.md`, { kind: 'basic', currency, opening_balance: currency === 'VND' ? 20000000 : 200000, opening_date: start });
 }
 const expenseCats = { 'Eating out': [500, 3000], Groceries: [800, 6000], Transport: [170, 1500], Shopping: [1000, 15000], Health: [500, 8000], Fun: [800, 6000] };
-for (const name of Object.keys(expenseCats)) note(`categories/${name}.md`, { kind: 'expense', budget: 30000 });
+for (const name of Object.keys(expenseCats)) {
+	note(`categories/${name}.md`, { kind: 'expense' });
+	note(`budgets/${name} · month.md`, { category: `[[${name}]]`, amount: 30000, period: 'month', start: '2026-01-01', repeat: true });
+}
 note('categories/Salary.md', { kind: 'income' });
 const merchants = ['Lawson', 'FamilyMart', '7-Eleven', 'Aeon', 'Uniqlo', 'JR East', 'Matsuya', 'Starbucks'];
 
