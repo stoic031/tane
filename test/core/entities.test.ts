@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entityProperties, newEntityProblems } from '../../src/core/entities';
+import { entityProperties, newEntityProblems, walletCategoryProblems } from '../../src/core/entities';
 import { buildSnapshot } from '../../src/core/snapshot';
 import { category, person, wallet } from './fake';
 
@@ -16,7 +16,7 @@ const snap = buildSnapshot(
 	[],
 );
 const currencies = ['JPY', 'VND'];
-const problems = (folder: Parameters<typeof newEntityProblems>[0], name: string, fm: Record<string, string | number | undefined>) =>
+const problems = (folder: Parameters<typeof newEntityProblems>[0], name: string, fm: Parameters<typeof newEntityProblems>[2]) =>
 	newEntityProblems(folder, name, fm, snap, currencies).join(' · ');
 
 describe('newEntityProblems', () => {
@@ -42,6 +42,14 @@ describe('newEntityProblems', () => {
 		expect(problems('wallets', 'Aeon', { ...card, statement_day: 10, payment_day: 2, pay_from: 'Nowhere' })).toMatch(/Nowhere/);
 	});
 
+	it('a wallet may list its categories; a goal wallet only income ones', () => {
+		const basic = { kind: 'basic', currency: 'JPY', opening_balance: 0, opening_date: '2026-11-01' };
+		expect(problems('wallets', 'PayPay', { ...basic, categories: ['Eating out', 'Salary'] })).toBe('');
+		expect(problems('wallets', 'PayPay', { ...basic, categories: ['Nowhere'] })).toMatch(/Nowhere/);
+		const goal = { ...basic, kind: 'goal', goal_amount: 100000, goal_date: '2027-12-31' };
+		expect(problems('wallets', 'Fund', { ...goal, categories: ['Eating out'] })).toMatch(/income/);
+	});
+
 	it('a category parent must be top level and of the same kind', () => {
 		expect(problems('categories', 'Groceries', { kind: 'expense', parent: 'Food', budget: 30000 })).toBe('');
 		expect(problems('categories', 'Snacks', { kind: 'expense', parent: 'Eating out' })).toMatch(/two levels/);
@@ -56,7 +64,26 @@ describe('newEntityProblems', () => {
 	});
 });
 
+describe('walletCategoryProblems', () => {
+	it('PayPay may use Eating out and Salary; a missing category is refused', () => {
+		expect(walletCategoryProblems('Yucho', ['Eating out', 'Salary'], snap)).toEqual([]);
+		expect(walletCategoryProblems('Yucho', ['Nowhere'], snap).join()).toMatch(/Nowhere/);
+	});
+
+	it('a goal wallet only takes income categories', () => {
+		expect(walletCategoryProblems('Travel fund', ['Salary'], snap)).toEqual([]);
+		expect(walletCategoryProblems('Travel fund', ['Food'], snap).join()).toMatch(/income/);
+	});
+});
+
 describe('entityProperties', () => {
+	it('a list of categories becomes a list of links', () => {
+		expect(entityProperties({ categories: ['Food', 'Salary'], icon: '💳' }, (n) => `x/${n}`)).toEqual([
+			['categories', ['[[x/Food]]', '[[x/Salary]]']],
+			['icon', '💳'],
+		]);
+	});
+
 	it('wraps link fields, drops empty values, keeps order', () => {
 		expect(entityProperties({ kind: 'expense', parent: 'Food', budget: undefined, icon: '' }, (n) => n)).toEqual([
 			['kind', 'expense'],

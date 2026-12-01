@@ -9,7 +9,8 @@ import { ChoicePicker } from './pickers';
 export type Field =
 	| { key: string; label: string; type: 'text' | 'number' | 'date'; desc?: string }
 	| { key: string; label: string; type: 'select'; options: Record<string, string> }
-	| { key: string; label: string; type: 'pick'; choices: Choice[]; placeholder: string; empty: string };
+	| { key: string; label: string; type: 'pick'; choices: Choice[]; placeholder: string; empty: string }
+	| { key: string; label: string; type: 'checks'; desc?: string; groups: { label: string; choices: Choice[] }[] };
 
 /** "152,000" → 152000; empty → undefined; anything else stays text so the parser names the problem. */
 function numberValue(v: string): number | string | undefined {
@@ -58,6 +59,10 @@ export class FormModal extends Modal {
 		el.empty();
 		let first: HTMLInputElement | undefined;
 		for (const f of this.fields(v)) {
+			if (f.type === 'checks') {
+				this.checks(el, f);
+				continue;
+			}
 			const row = new Setting(el).setName(f.label);
 			const current = v[f.key] === undefined ? '' : String(v[f.key]);
 			if (f.type === 'select') {
@@ -97,6 +102,26 @@ export class FormModal extends Modal {
 		this.errorEl = el.createDiv({ cls: 'tane-error' });
 		new Setting(el).addButton((b) => b.setButtonText(t.save).setCta().onClick(() => void this.save()));
 		if (focus) first?.focus();
+	}
+
+	/** A heading and one toggle per choice; the value is the list of names switched on. */
+	private checks(el: HTMLElement, f: Extract<Field, { type: 'checks' }>): void {
+		const heading = new Setting(el).setName(f.label).setHeading();
+		if (f.desc) heading.setDesc(f.desc);
+		const on = new Set(Array.isArray(this.values[f.key]) ? (this.values[f.key] as string[]) : []);
+		for (const g of f.groups) {
+			if (g.choices.length === 0) continue;
+			if (f.groups.length > 1) el.createDiv({ cls: 'tane-checks-group', text: g.label });
+			for (const c of g.choices) {
+				new Setting(el).setName(c.label).addToggle((tg) =>
+					tg.setValue(on.has(c.name)).onChange((x) => {
+						if (x) on.add(c.name);
+						else on.delete(c.name);
+						this.values[f.key] = [...on];
+					}),
+				);
+			}
+		}
 	}
 
 	private async save(): Promise<void> {

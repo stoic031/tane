@@ -51,12 +51,18 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget, Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category, Wallet categories, Budget, Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
 
 Wallet, category, person and recurring forms (`src/ui/form-modal.ts`) ask only the required properties; rows change with the choice (a credit card adds statement day, payment day and paid-from wallet; a savings goal adds amount and date; a transfer adds the receiving wallet). Save validates with `src/core/entities.ts` (the parsers plus the cross-note rules) and writes through `Writer.createEntity`; a refused write keeps the form open with the reason. On success the new note opens so the rest (icon, aliases, order, wallet categories) is edited with the properties editor. A recurring item gets a new `RC-` id and `next = start`.
+
+Categories are shared; each wallet switches on the ones it uses (D-002, like the old spreadsheet):
+
+- Wallet categories: pick a wallet, then one toggle per category, grouped Expense / Income (income only for a goal wallet). Checked at first: the wallet's list, or every category when the list is empty. Saving writes the full list; turning every toggle off removes the list, which again means every category.
+- The new-wallet form has the same toggles (none on: every category).
+- The new-category form has an icon field and "Used by wallets": the wallets that have a list and accept the kind, all on. Wallets with no list already use every category.
 
 Budget: pick an expense category, then enter its budget per period in the base currency; empty removes it.
 

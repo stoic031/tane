@@ -40,6 +40,7 @@ export class Dashboard {
 			{ icon: 'arrow-left-right', label: t.tiles.transfer, run: tx('transfer') },
 			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.entity('wallets') },
 			{ icon: 'tag', label: t.tiles.category, run: () => this.entity('categories') },
+			{ icon: 'list-checks', label: t.tiles.walletCategories, run: () => this.walletCategories() },
 			{ icon: 'gauge', label: t.tiles.budget, run: () => this.budget() },
 			{ icon: 'user', label: t.tiles.person, run: () => this.entity('people') },
 			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.entity('recurring') },
@@ -85,6 +86,12 @@ export class Dashboard {
 			empty: wallet ? t.noWallets : t.noCategories,
 		});
 
+		const icon: Field = { key: 'icon', label: t.form.icon, type: 'text' };
+		const usedBy = (kind: unknown) =>
+			Object.values(s.wallets)
+				.filter((w) => !w.archived && w.categories.length > 0 && (kind === 'income' || w.kind !== 'goal'))
+				.map((w) => ({ name: w.name, label: w.icon ? `${w.icon} ${w.name}` : w.name }));
+
 		const forms: Record<EntityFolder, { values: EntityFields; fields: (v: EntityFields) => Field[] }> = {
 			wallets: {
 				values: { kind: 'basic', currency: settings.baseCurrency, opening_balance: 0, opening_date: todayLocal() },
@@ -98,15 +105,19 @@ export class Dashboard {
 						? [num('statement_day', t.form.statementDay), num('payment_day', t.form.paymentDay), pick('pay_from', t.form.payFrom, wallets('expense', 'basic'), true)]
 						: []),
 					...(v.kind === 'goal' ? [num('goal_amount', t.form.goalAmount), date('goal_date', t.form.goalDate)] : []),
+					icon,
+					this.categoryChecks(v.kind === 'goal', t.form.noneMeansAll),
 				],
 			},
 			categories: {
-				values: { kind: 'expense' },
+				values: { kind: 'expense', used_by: usedBy('expense').map((c) => c.name) },
 				fields: (v) => [
 					name,
 					{ key: 'kind', label: t.form.kind, type: 'select', options: { expense: t.types.expense, income: t.types.income } },
 					pick('parent', t.form.parent, categoryChoices(s, undefined, v.kind === 'income' ? 'income' : 'expense').filter((c) => !s.categories[c.name]?.parent), false),
 					...(v.kind === 'expense' ? [num('budget', t.form.budget, settings.baseCurrency)] : []),
+					icon,
+					{ key: 'used_by', label: t.form.usedBy, type: 'checks', desc: t.form.usedByDesc, groups: [{ label: '', choices: usedBy(v.kind) }] },
 				],
 			},
 			people: { values: {}, fields: () => [name] },
@@ -137,10 +148,16 @@ export class Dashboard {
 			t.form.titles[folder],
 			f.values,
 			f.fields,
-			({ name: n, ...rest }) => {
+			async ({ name: n, used_by, ...rest }) => {
 				if (folder === 'recurring' && rest.type === 'transfer') rest.to_amount ??= rest.amount;
 				if (folder === 'recurring' && rest.type !== 'transfer') delete rest.to_wallet;
-				return this.plugin.writer.createEntity(folder, String(n ?? ''), rest);
+				if (folder === 'wallets' && rest.kind === 'goal' && Array.isArray(rest.categories)) {
+					rest.categories = rest.categories.filter((c) => s.categories[c]?.kind === 'income');
+				}
+				const name = String(n ?? '').trim();
+				const r = await this.plugin.writer.createEntity(folder, name, rest);
+				if (r.ok && folder === 'categories' && Array.isArray(used_by)) await this.addToWallets(name, used_by, usedBy(rest.kind).map((c) => c.name));
+				return r;
 			},
 			async (path) => {
 				new Notice(t.created(path.split('/').pop()?.replace(/\.md$/, '') ?? path));
@@ -148,6 +165,51 @@ export class Dashboard {
 				if (file) await this.app.workspace.getLeaf(false).openFile(file);
 			},
 		).open();
+	}
+
+	/** Expense and income toggles; a goal wallet only gets income. */
+	private categoryChecks(goal: boolean, desc: string): Field {
+		const s = this.snap;
+		return {
+			key: 'categories',
+			label: t.form.categories,
+			type: 'checks',
+			desc,
+			groups: [
+				...(goal ? [] : [{ label: t.types.expense, choices: categoryChoices(s, undefined, 'expense') }]),
+				{ label: t.types.income, choices: categoryChoices(s, undefined, 'income') },
+			],
+		};
+	}
+
+	/** A new category joins the lists of the chosen wallets (wallets without a list use every category already). */
+	private async addToWallets(category: string, chosen: string[], allowed: string[]): Promise<void> {
+		await this.plugin.index.rebuild();
+		const s = this.snap;
+		for (const name of chosen.filter((w) => allowed.includes(w))) {
+			const w = s.wallets[name];
+			if (!w) continue;
+			const r = await this.plugin.writer.setWalletCategories(name, [...w.categories, category]);
+			if (!r.ok) new Notice(`${name}: ${r.problems.join(' · ')}`);
+		}
+	}
+
+	/** Pick a wallet, then switch its categories on or off (D-002). */
+	private walletCategories(): void {
+		const s = this.snap;
+		new ChoicePicker(this.app, walletChoices(s, 'income'), t.pickWallet, t.noWallets, (name) => {
+			const w = s.wallets[name];
+			if (!w) return;
+			const all = Object.values(s.categories).filter((c) => !c.archived && (w.kind !== 'goal' || c.kind === 'income'));
+			new FormModal(
+				this.plugin,
+				`${t.tiles.walletCategories} · ${name}`,
+				{ categories: w.categories.length ? [...w.categories] : all.map((c) => c.name) },
+				() => [this.categoryChecks(w.kind === 'goal', t.form.noneMeansAll)],
+				({ categories }) => this.plugin.writer.setWalletCategories(name, Array.isArray(categories) ? categories : []),
+				() => new Notice(t.saved(name, t.tiles.walletCategories)),
+			).open();
+		}).open();
 	}
 
 	/** Pick an expense category, then set its budget per period. */

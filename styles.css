@@ -250,6 +250,14 @@
 	text-align: right;
 }
 
+/* Form checklists (wallet categories) */
+.tane-checks-group {
+	margin-top: var(--size-4-3);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+}
+
 /* Panel: dashboard first, summary behind a tile */
 .tane-panel-header {
 	display: flex;

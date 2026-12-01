@@ -122,11 +122,35 @@ describe('Writer.createEntity', () => {
 		expect((await index.rebuild()).problems).toEqual([]);
 	});
 
+	it('a new wallet with its own categories', async () => {
+		const { app, index, writer } = await setup();
+		await writer.createEntity('wallets', 'Cash', { kind: 'basic', currency: 'JPY', opening_balance: 5000, opening_date: '2026-11-01', categories: ['Eating out', 'Salary'], icon: '💴' });
+		expect(app.fm('Tane/wallets/Cash.md')).toMatchObject({ categories: ['[[Eating out]]', '[[Salary]]'], icon: '💴' });
+		expect((await index.rebuild()).wallets.Cash?.categories).toEqual(['Eating out', 'Salary']);
+	});
+
 	it('a duplicate name writes nothing', async () => {
 		const { app, writer } = await setup();
 		const before = app.contents.size;
 		const r = await writer.createEntity('people', 'Minh', {});
 		expect(r.ok).toBe(false);
 		expect(app.contents.size).toBe(before);
+	});
+});
+
+describe('Writer.setWalletCategories', () => {
+	it('PayPay: Eating out → Eating out and Fees; empty removes the list', async () => {
+		const { app, index, writer } = await setup();
+		expect((await writer.setWalletCategories('PayPay', ['Eating out', 'Fees'])).ok).toBe(true);
+		expect(app.fm('Tane/wallets/PayPay.md').categories).toEqual(['[[Eating out]]', '[[Fees]]']);
+		expect((await index.rebuild()).wallets.PayPay?.categories).toEqual(['Eating out', 'Fees']);
+		await writer.setWalletCategories('PayPay', []);
+		expect(app.fm('Tane/wallets/PayPay.md').categories).toBeUndefined();
+	});
+
+	it('a missing category writes nothing', async () => {
+		const { app, writer } = await setup();
+		expect((await writer.setWalletCategories('PayPay', ['Nowhere'])).ok).toBe(false);
+		expect(app.fm('Tane/wallets/PayPay.md').categories).toEqual(['[[Eating out]]']);
 	});
 });

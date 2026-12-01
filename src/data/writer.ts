@@ -1,7 +1,7 @@
 import { type App, normalizePath, TFile } from 'obsidian';
 import { occurrenceAfter } from '../core/calc/recurring';
 import { rateOn } from '../core/fx';
-import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems } from '../core/entities';
+import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems, walletCategoryProblems } from '../core/entities';
 import { newId } from '../core/ids';
 import type { FolderKind } from '../core/parse';
 import { roundTo } from '../core/money';
@@ -185,6 +185,17 @@ export class Writer {
 		await this.ensureFolder(this.paths[folder]);
 		await this.app.vault.create(path, toFrontmatter(entityProperties(all, link)));
 		return { ok: true, path };
+	}
+
+	/** Replace a wallet's `categories` list (D-002); an empty list means every category. */
+	async setWalletCategories(wallet: string, names: string[]): Promise<WriteResult> {
+		const w = this.snapshot().wallets[wallet];
+		if (!w) return { ok: false, problems: [`Wallet "${wallet}" is missing or needs review`] };
+		const problems = walletCategoryProblems(wallet, names, this.snapshot());
+		if (problems.length) return { ok: false, problems };
+		const links = names.map((n) => `[[${this.link(n, this.paths.categories, w.path)}]]`);
+		await this.setProperties(w.path, { categories: links.length ? links : undefined });
+		return { ok: true, path: w.path };
 	}
 
 	async setProperties(path: string, patch: Record<string, unknown>): Promise<void> {
