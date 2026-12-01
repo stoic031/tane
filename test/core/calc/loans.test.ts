@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { loansByPerson } from '../../../src/core/calc/loans';
-import { t } from './helpers';
+import { type LoanLine, loansByPerson, settleDraft } from '../../../src/core/calc/loans';
+import { t, w } from './helpers';
 
 const fx = [{ date: '2026-11-01', pair: 'JPYVND', rate: 175, source: 'manual' as const }];
 
@@ -45,5 +45,29 @@ describe('loansByPerson', () => {
 	it('over-repaid shows as negative (needs review)', () => {
 		const r = loansByPerson([t('lend', 'Yucho', 100, { person: 'Minh' }), t('collect', 'Yucho', 150, { person: 'Minh' })], fx, '2026-11-24');
 		expect(r[0]!.theyOwe).toBe(-50);
+	});
+});
+
+describe('settleDraft', () => {
+	const wallets = {
+		Yucho: w('Yucho'),
+		PayPay: w('PayPay'),
+		'VN Bank': w('VN Bank', { currency: 'VND' }),
+		Card: w('Card', { kind: 'credit' }),
+	};
+	const line = (fields: Partial<LoanLine>): LoanLine => ({ person: 'Minh', currency: 'JPY', theyOwe: 0, iOwe: 0, overdue: false, ...fields });
+
+	it('lent 20,000 JPY to Minh from Yucho → collect 20,000 into Yucho', () => {
+		const txs = [t('lend', 'PayPay', 5000, { person: 'Minh', date: '2026-11-01' }), t('lend', 'Yucho', 15000, { person: 'Minh', date: '2026-11-20' })];
+		expect(settleDraft(line({ theyOwe: 20000 }), 'theyOwe', { wallets, transactions: txs }, '2026-12-02')).toEqual({ type: 'collect', person: 'Minh', amount: 20000, wallet: 'Yucho', date: '2026-12-02' });
+	});
+
+	it('borrowed 500,000 VND with no VND wallet in any loan → repay from the first VND basic wallet', () => {
+		const r = settleDraft(line({ person: 'Lan', currency: 'VND', iOwe: 500000 }), 'iOwe', { wallets, transactions: [] }, '2026-12-02');
+		expect(r).toMatchObject({ type: 'repay', amount: 500000, wallet: 'VN Bank' });
+	});
+
+	it('no basic wallet in that currency → no wallet', () => {
+		expect(settleDraft(line({ currency: 'USD', theyOwe: 10 }), 'theyOwe', { wallets, transactions: [] }, '2026-12-02').wallet).toBeUndefined();
 	});
 });

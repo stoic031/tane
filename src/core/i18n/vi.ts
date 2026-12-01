@@ -193,6 +193,8 @@ export const vi: Strings = {
 		allWallets: 'Không chọn: mọi ví',
 	},
 	screens: {
+		collectAmount: (amount) => `Thu nợ ${amount}`,
+		repayAmount: (amount) => `Trả nợ ${amount}`,
 		people: 'Người',
 		peopleTabs: { oweMe: 'Nợ tôi', iOwe: 'Tôi nợ', settled: 'Đã xong' },
 		createPerson: 'Thêm người',

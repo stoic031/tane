@@ -76,6 +76,8 @@ export interface CardSpec {
 	bar?: { ratio: number; marker?: number };
 	/** A child category, drawn indented under its parent. */
 	child?: boolean;
+	/** Small buttons under the card (collect, repay); they do not open the edit modal. */
+	actions?: { label: string; run: () => unknown }[];
 	onClick: () => unknown;
 }
 
@@ -86,8 +88,14 @@ export function cardList(el: HTMLElement): HTMLElement {
 /** A tappable card: badge | name and subtitle | value, with an optional stitched bar below. */
 export function itemCard(list: HTMLElement, c: CardSpec): void {
 	const cls = ['tane-item', `is-${c.state ?? 'normal'}`, ...(c.child ? ['is-child'] : [])].join(' ');
-	const card = list.createEl('button', { cls, attr: { 'aria-label': `${c.name}: ${t.form.editTab}` } });
+	// A div acting as a button: a real <button> cannot hold the action buttons.
+	const card = list.createDiv({ cls, attr: { role: 'button', tabindex: '0', 'aria-label': `${c.name}: ${t.form.editTab}` } });
 	card.addEventListener('click', () => void c.onClick());
+	card.addEventListener('keydown', (e) => {
+		if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+		e.preventDefault();
+		void c.onClick();
+	});
 	badge(card, c.emoji, c.icon);
 	const text = card.createDiv({ cls: 'tane-item-text' });
 	text.createDiv({ cls: 'tane-item-name', text: c.name });
@@ -96,4 +104,8 @@ export function itemCard(list: HTMLElement, c: CardSpec): void {
 	value.createDiv({ cls: `tane-item-main${c.out ? ' is-out' : ''}`, text: c.value });
 	if (c.valueSub) value.createDiv({ cls: 'tane-item-sub', text: c.valueSub });
 	if (c.bar) bar(card, c.bar.ratio, c.state ?? 'normal', c.bar.marker);
+	if (c.actions?.length) {
+		const row = card.createDiv({ cls: 'tane-item-actions' });
+		for (const a of c.actions) button(row, a.label, a.run);
+	}
 }

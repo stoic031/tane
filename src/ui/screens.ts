@@ -4,7 +4,7 @@ import { walletBalance } from '../core/calc/balance';
 import { cardStatus } from '../core/calc/credit';
 import { categorySpending, spendingByCategory } from '../core/calc/flow';
 import { goalStatus } from '../core/calc/goal';
-import { loansByPerson } from '../core/calc/loans';
+import { loansByPerson, settleDraft } from '../core/calc/loans';
 import { netWorth } from '../core/calc/networth';
 import { convert } from '../core/fx';
 import { calendarRange } from '../core/period';
@@ -139,6 +139,11 @@ export function renderPeople(el: HTMLElement, ctx: WidgetCtx, dash: Dashboard, w
 			value: open.length ? open.map((l) => money(ctx, l[side], l.currency)).join(' + ') : '—',
 			out: tab === 'iOwe' || overdue,
 			state: overdue ? 'over' : 'normal',
+			// Debt book: settle each open currency in one tap, pre-filled with the full amount.
+			actions: tab === 'settled' ? [] : open.map((l) => ({
+				label: (side === 'theyOwe' ? t.screens.collectAmount : t.screens.repayAmount)(money(ctx, l[side], l.currency)),
+				run: () => ctx.plugin.openAddModal(settleDraft(l, side, s, ctx.today)),
+			})),
 			onClick: () => dash.openEditPerson(p.name),
 		});
 	}

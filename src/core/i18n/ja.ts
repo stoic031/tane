@@ -193,6 +193,8 @@ export const ja: Strings = {
 		allWallets: '未選択: すべてのウォレット',
 	},
 	screens: {
+		collectAmount: (amount) => `${amount} を回収`,
+		repayAmount: (amount) => `${amount} を返済`,
 		people: '人',
 		peopleTabs: { oweMe: '貸し', iOwe: '借り', settled: '精算済み' },
 		createPerson: '人を追加',
