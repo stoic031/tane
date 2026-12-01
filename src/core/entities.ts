@@ -31,13 +31,14 @@ export function walletCategoryProblems(wallet: string, names: readonly string[],
 	return problems;
 }
 
-export function newEntityProblems(folder: EntityFolder, name: string, fields: EntityFields, s: Snapshot, currencies: readonly string[]): string[] {
+/** `self`: the note's current name when editing, so keeping it is not a duplicate. */
+export function newEntityProblems(folder: EntityFolder, name: string, fields: EntityFields, s: Snapshot, currencies: readonly string[], self?: string): string[] {
 	const n = name.trim();
 	if (!n) return ['Enter a name'];
 	const problems: string[] = [];
 	if (BAD_NAME.test(n) || n.startsWith('.')) problems.push(`The name cannot contain the character ${n.match(BAD_NAME)?.[0] ?? '.'}`);
 	const taken = Object.keys(folder === 'people' ? s.people : folder === 'recurring' ? s.recurring : s[folder]);
-	if (taken.some((x) => x.toLowerCase() === n.toLowerCase())) problems.push(`"${n}" already exists`);
+	if (taken.some((x) => x !== self && x.toLowerCase() === n.toLowerCase())) problems.push(`"${n}" already exists`);
 
 	// Resolve link fields the way the data layer does, against the current snapshot.
 	const where = (x: string) => (s.wallets[x] ? 'wallets' : s.categories[x] ? 'categories' : s.people[x] ? 'people' : undefined);
@@ -73,6 +74,17 @@ export function newEntityProblems(folder: EntityFolder, name: string, fields: En
 		const c = fields.category ? s.categories[String(fields.category)] : undefined;
 		if (c && c.kind !== type) problems.push(`category "${c.name}" is ${c.kind}, not ${type}`);
 	}
+	return problems;
+}
+
+/** docs/data-model.md § Wallet: kind and currency are fixed once the wallet has transactions. */
+export function walletEditProblems(wallet: string, fields: EntityFields, s: Snapshot): string[] {
+	const w = s.wallets[wallet];
+	if (!w) return [`Wallet "${wallet}" is missing or needs review`];
+	if (!s.transactions.some((t) => t.wallet === wallet || t.toWallet === wallet)) return [];
+	const problems: string[] = [];
+	if (fields.kind !== w.kind) problems.push('The kind cannot change once the wallet has transactions');
+	if (fields.currency !== w.currency) problems.push('The currency cannot change once the wallet has transactions');
 	return problems;
 }
 

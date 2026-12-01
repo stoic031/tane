@@ -114,10 +114,10 @@ export const vi: Strings = {
 	toolsSection: 'Công cụ',
 	tiles: {
 		summary: 'Tổng quan',
+		transferOut: 'Chuyển tiền sang ví khác',
 		transaction: 'Giao dịch',
 		transfer: 'Chuyển khoản',
 		wallet: 'Ví',
-		walletCategories: 'Danh mục của ví',
 		category: 'Danh mục',
 		budget: 'Ngân sách',
 		person: 'Người',
@@ -129,6 +129,10 @@ export const vi: Strings = {
 	},
 	form: {
 		titles: { wallets: 'Ví mới', categories: 'Danh mục mới', people: 'Người mới', recurring: 'Khoản định kỳ mới' },
+		editWalletTab: 'Sửa ví',
+		currentBalance: 'Số dư hiện tại',
+		fixedOnceUsed: (kind) => `${kind}; loại ví và tiền tệ không đổi được khi ví đã có giao dịch`,
+		creditLimit: 'Hạn mức thẻ',
 		newWalletTab: 'Tạo ví',
 		icon: 'Biểu tượng (emoji)',
 		categories: 'Danh mục',

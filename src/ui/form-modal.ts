@@ -26,6 +26,8 @@ export interface Page {
 	fields: (v: EntityFields) => Field[];
 	submit: (v: EntityFields) => Promise<WriteResult>;
 	onDone: (path: string) => unknown;
+	/** Extra buttons beside Save; each closes the form, then runs. */
+	actions?: { label: string; run: (v: EntityFields) => unknown }[];
 }
 
 /**
@@ -129,7 +131,16 @@ export class FormModal extends Modal {
 			}
 		}
 		this.errorEl = el.createDiv({ cls: 'tane-error' });
-		new Setting(el).addButton((b) => b.setButtonText(t.save).setCta().onClick(() => void this.save()));
+		const buttons = new Setting(el);
+		for (const a of this.page.actions ?? []) {
+			buttons.addButton((b) =>
+				b.setButtonText(a.label).onClick(() => {
+					this.close();
+					void a.run(v);
+				}),
+			);
+		}
+		buttons.addButton((b) => b.setButtonText(t.save).setCta().onClick(() => void this.save()));
 		if (focus) first?.focus();
 	}
 

@@ -1,7 +1,8 @@
 import { type App, normalizePath, TFile } from 'obsidian';
+import { walletBalance } from '../core/calc/balance';
 import { occurrenceAfter } from '../core/calc/recurring';
 import { rateOn } from '../core/fx';
-import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems, walletCategoryProblems } from '../core/entities';
+import { type EntityFields, type EntityFolder, entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../core/entities';
 import { newId } from '../core/ids';
 import type { FolderKind } from '../core/parse';
 import { roundTo } from '../core/money';
@@ -11,7 +12,7 @@ import { currencyOf, type TaneSettings } from '../core/settings';
 import { newTransactionProblems } from '../core/snapshot';
 import { LOAN_TYPES, type Recurring, type Snapshot, type Transaction, type TxType } from '../core/types';
 import { nowLocal } from './clock';
-import { linkTo } from './links';
+import { linkTo, relinked } from './links';
 import { tanePaths, transactionPath } from './paths';
 
 /** What a surface hands the writer: plain values, names instead of links. */
@@ -185,6 +186,57 @@ export class Writer {
 		await this.ensureFolder(this.paths[folder]);
 		await this.app.vault.create(path, toFrontmatter(entityProperties(all, link)));
 		return { ok: true, path };
+	}
+
+	/**
+	 * Edit a wallet (docs/ui.md § Dashboard): balance first (as `opening_balance` while unused, else an
+	 * `adjust` of the difference today), then properties, then rename with links fixed in Tane notes.
+	 */
+	async updateWallet(name: string, edit: { newName?: string; fields: EntityFields; balance?: number }): Promise<WriteResult> {
+		const s = this.snapshot();
+		const w = s.wallets[name];
+		if (!w) return { ok: false, problems: [`Wallet "${name}" is missing or needs review`] };
+		const newName = edit.newName?.trim() || name;
+		const fields = { ...edit.fields };
+		const problems = [
+			...walletEditProblems(name, fields, s),
+			...newEntityProblems('wallets', newName, fields, s, this.settings().currencies.map((c) => c.code), name),
+		];
+		const target = normalizePath(`${this.paths.wallets}/${newName}.md`);
+		if (target !== w.path && this.app.vault.getAbstractFileByPath(target)) problems.push(`${target} already exists`);
+		if (problems.length) return { ok: false, problems };
+
+		const used = s.transactions.some((t) => t.wallet === name || t.toWallet === name);
+		const diff = edit.balance === undefined ? 0 : roundTo(edit.balance - walletBalance(w, s.transactions), 2);
+		if (diff !== 0 && !used) fields.opening_balance = roundTo(w.openingBalance + diff, 2);
+		if (diff !== 0 && used) {
+			const r = await this.createTransaction({ type: 'adjust', date: this.now().slice(0, 10), wallet: name, amount: diff });
+			if (!r.ok) return r;
+		}
+
+		const patch: Record<string, unknown> = {};
+		for (const [k, v] of entityProperties(fields, (n, f) => this.link(n, this.paths[f as EntityFolder], w.path))) patch[k] = v === undefined ? undefined : propertyValue(v);
+		for (const k of ['icon', 'categories', 'statement_day', 'payment_day', 'pay_from', 'credit_limit', 'goal_amount', 'goal_date']) if (!(k in patch)) patch[k] = undefined;
+		await this.setProperties(w.path, patch);
+
+		if (target === w.path) return { ok: true, path: w.path };
+		const linking = [
+			...s.transactions.filter((t) => t.wallet === name || t.toWallet === name).map((t) => t.path),
+			...Object.values(s.recurring).filter((r) => r.wallet === name || r.toWallet === name).map((r) => r.path),
+			...Object.values(s.wallets).filter((x) => x.payFrom === name).map((x) => x.path),
+		];
+		const file = this.app.vault.getFileByPath(w.path);
+		if (file) await this.app.fileManager.renameFile(file, target);
+		const renamed = this.app.vault.getFileByPath(target);
+		for (const path of linking) {
+			const f = this.app.vault.getFileByPath(path);
+			if (!f || !renamed) continue;
+			const link = linkTo(this.app, renamed, path);
+			await this.app.fileManager.processFrontMatter(f, (front: Record<string, unknown>) => {
+				for (const key of ['wallet', 'to_wallet', 'pay_from']) if (front[key] !== undefined) front[key] = relinked(front[key], name, link);
+			});
+		}
+		return { ok: true, path: target };
 	}
 
 	/** Replace a wallet's `categories` list (D-002); an empty list means every category. */

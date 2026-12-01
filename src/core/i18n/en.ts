@@ -116,10 +116,10 @@ export const en = {
 	toolsSection: 'Tools',
 	tiles: {
 		summary: 'Summary',
+		transferOut: 'Transfer to another wallet',
 		transaction: 'Transaction',
 		transfer: 'Transfer',
 		wallet: 'Wallet',
-		walletCategories: 'Wallet categories',
 		category: 'Category',
 		budget: 'Budget',
 		person: 'Person',
@@ -131,6 +131,10 @@ export const en = {
 	},
 	form: {
 		titles: { wallets: 'New wallet', categories: 'New category', people: 'New person', recurring: 'New recurring item' } as Record<'wallets' | 'categories' | 'people' | 'recurring', string>,
+		editWalletTab: 'Edit wallet',
+		currentBalance: 'Current balance',
+		fixedOnceUsed: (kind: string) => `${kind}; kind and currency are fixed once the wallet has transactions`,
+		creditLimit: 'Credit limit',
 		newWalletTab: 'New wallet',
 		icon: 'Icon (emoji)',
 		categories: 'Categories',

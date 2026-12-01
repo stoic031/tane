@@ -154,3 +154,45 @@ describe('Writer.setWalletCategories', () => {
 		expect(app.fm('Tane/wallets/PayPay.md').categories).toEqual(['[[Eating out]]']);
 	});
 });
+
+describe('Writer.updateWallet', () => {
+	const lunch = { type: 'expense' as const, date: '2026-11-24', wallet: 'PayPay', amount: 1280, category: 'Eating out' };
+
+	it('rename keeps every transaction link (even with Obsidian link updates off)', async () => {
+		const { app, index, writer } = await setup();
+		await writer.createTransaction(lunch);
+		await index.rebuild();
+		const r = await writer.updateWallet('PayPay', { newName: 'PayPay 2', fields: { kind: 'basic', currency: 'JPY', opening_balance: 10000, opening_date: '2026-11-01', categories: ['Eating out'] } });
+		expect(r).toEqual({ ok: true, path: 'Tane/wallets/PayPay 2.md' });
+		const s = await index.rebuild();
+		expect(s.problems).toEqual([]);
+		expect(s.transactions[0]?.wallet).toBe('PayPay 2');
+		expect(app.contents.has('Tane/wallets/PayPay.md')).toBe(false);
+	});
+
+	it('a new balance on a used wallet writes an adjust of the difference', async () => {
+		const { index, writer } = await setup();
+		await writer.createTransaction(lunch);
+		await index.rebuild();
+		// 10,000 − 1,280 = 8,720 → 5,000: adjust −3,720
+		const r = await writer.updateWallet('PayPay', { fields: { kind: 'basic', currency: 'JPY', opening_balance: 10000, opening_date: '2026-11-01' }, balance: 5000 });
+		expect(r.ok).toBe(true);
+		const s = await index.rebuild();
+		expect(s.transactions.find((t) => t.type === 'adjust')?.amount).toBe(-3720);
+	});
+
+	it('an unused wallet gets a new opening balance instead', async () => {
+		const { app, writer } = await setup();
+		await writer.updateWallet('Yucho', { fields: { kind: 'basic', currency: 'JPY', opening_balance: 300000, opening_date: '2026-11-01' }, balance: 250000 });
+		expect(app.fm('Tane/wallets/Yucho.md').opening_balance).toBe(250000);
+	});
+
+	it('changing the currency of a used wallet writes nothing', async () => {
+		const { app, index, writer } = await setup();
+		await writer.createTransaction(lunch);
+		await index.rebuild();
+		const r = await writer.updateWallet('PayPay', { newName: 'X', fields: { kind: 'basic', currency: 'VND', opening_balance: 10000, opening_date: '2026-11-01' } });
+		expect(r.ok).toBe(false);
+		expect(app.fm('Tane/wallets/PayPay.md').currency).toBe('JPY');
+	});
+});

@@ -114,10 +114,10 @@ export const ja: Strings = {
 	toolsSection: 'ツール',
 	tiles: {
 		summary: 'サマリー',
+		transferOut: '別のウォレットへ振替',
 		transaction: '取引',
 		transfer: '振替',
 		wallet: 'ウォレット',
-		walletCategories: 'ウォレットのカテゴリ',
 		category: 'カテゴリ',
 		budget: '予算',
 		person: '人',
@@ -129,6 +129,10 @@ export const ja: Strings = {
 	},
 	form: {
 		titles: { wallets: '新しいウォレット', categories: '新しいカテゴリ', people: '新しい人', recurring: '新しい定期項目' },
+		editWalletTab: '編集',
+		currentBalance: '現在の残高',
+		fixedOnceUsed: (kind) => `${kind}; 取引のあるウォレットは種類と通貨を変更できません`,
+		creditLimit: '利用限度額',
 		newWalletTab: '新規作成',
 		icon: 'アイコン (絵文字)',
 		categories: 'カテゴリ',

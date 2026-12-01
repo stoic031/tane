@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { entityProperties, newEntityProblems, walletCategoryProblems } from '../../src/core/entities';
+import { entityProperties, newEntityProblems, walletCategoryProblems, walletEditProblems } from '../../src/core/entities';
 import { buildSnapshot } from '../../src/core/snapshot';
-import { category, person, wallet } from './fake';
+import { category, L, person, tx, wallet } from './fake';
 
 const snap = buildSnapshot(
 	[
@@ -61,6 +61,29 @@ describe('newEntityProblems', () => {
 		expect(problems('recurring', 'Rent', rent)).toBe('');
 		expect(problems('recurring', 'Rent', { ...rent, category: 'Salary' })).toMatch(/income/);
 		expect(problems('recurring', 'Rent', { ...rent, wallet: 'Travel fund' })).toMatch(/Travel fund/);
+	});
+});
+
+describe('newEntityProblems when renaming', () => {
+	it('the wallet keeps its own name or takes a new free one', () => {
+		const yucho = { kind: 'basic', currency: 'JPY', opening_balance: 0, opening_date: '2026-11-01' };
+		expect(newEntityProblems('wallets', 'Yucho', yucho, snap, currencies, 'Yucho')).toEqual([]);
+		expect(newEntityProblems('wallets', 'Japan Post', yucho, snap, currencies, 'Yucho')).toEqual([]);
+		expect(newEntityProblems('wallets', 'Travel fund', yucho, snap, currencies, 'Yucho').join()).toMatch(/already/);
+	});
+});
+
+describe('walletEditProblems', () => {
+	const used = buildSnapshot([wallet('PayPay'), category('Eating out'), tx({ wallet: L('PayPay'), amount: 1280, category: L('Eating out', 'categories') })], []);
+
+	it('currency and kind are fixed once the wallet has transactions (lunch 1,280 JPY)', () => {
+		expect(walletEditProblems('PayPay', { kind: 'basic', currency: 'JPY' }, used)).toEqual([]);
+		expect(walletEditProblems('PayPay', { kind: 'basic', currency: 'VND' }, used).join()).toMatch(/currency/);
+		expect(walletEditProblems('PayPay', { kind: 'goal', currency: 'JPY' }, used).join()).toMatch(/kind/);
+	});
+
+	it('a wallet with no transactions may still change both', () => {
+		expect(walletEditProblems('Yucho', { kind: 'goal', currency: 'VND' }, snap)).toEqual([]);
 	});
 });
 

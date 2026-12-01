@@ -10,7 +10,7 @@ Every record is a Markdown note; its data lives in properties (YAML frontmatter)
 - **References are links only**: `wallet: "[[PayPay]]"`. No parallel id fields.
   - Reading: resolve with `metadataCache.getFirstLinkpathDest(linktext, sourcePath)`, trying the field's own folder first so a bare `[[Salary]]` in `category` finds `categories/Salary` even when a recurring item has the same name. The target must sit in the expected Tane folder (a wallet link must land in `wallets/`); otherwise the note goes to needs-review.
   - Writing: build the link text with `metadataCache.fileToLinktext(file, sourcePath, true)` so it is the shortest unambiguous path, and always write wikilink form `"[[...]]"` (properties only recognise wikilinks).
-  - Renames: Obsidian updates links when "Automatically update internal links" is on; the plugin also listens to `vault.on('rename')` for files in its folders and fixes links in Tane notes itself.
+  - Renames: Obsidian updates links when "Automatically update internal links" is on; when a wallet is renamed from Tane's Edit wallet form, the writer also rewrites `wallet`, `to_wallet` and `pay_from` links in Tane notes itself. A rename by hand with that setting off leaves broken links, which show in needs-review.
 - **Dates** `YYYY-MM-DD` (property type Date). **Date-times** `YYYY-MM-DDTHH:mm:ss` (Date & time), local time.
 - **Amounts** are plain numbers (property type Number), in the wallet's currency, no symbols or separators. Positive unless a field says otherwise; the transaction type decides the direction.
 - **Derived values are never stored** (balances, totals, progress). The deliberate exceptions are `amount_base` and `fx_rate`, frozen when a transaction is recorded.

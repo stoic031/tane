@@ -1,4 +1,5 @@
 import { Notice, setIcon } from 'obsidian';
+import { walletBalance } from '../core/calc/balance';
 import { categoryChoices, walletChoices } from '../core/choices';
 import type { EntityFields, EntityFolder } from '../core/entities';
 import { FX_HEADER, fxCsvLine } from '../core/fx';
@@ -100,10 +101,7 @@ export class Dashboard {
 					{ key: 'currency', label: t.form.currency, type: 'select', options: options(settings.currencies.map((c) => c.code), {}) },
 					num('opening_balance', t.form.openingBalance, v.kind === 'credit' ? t.form.owedIsNegative : undefined),
 					date('opening_date', t.form.openingDate),
-					...(v.kind === 'credit'
-						? [num('statement_day', t.form.statementDay), num('payment_day', t.form.paymentDay), pick('pay_from', t.form.payFrom, wallets('expense', 'basic'), true)]
-						: []),
-					...(v.kind === 'goal' ? [num('goal_amount', t.form.goalAmount), date('goal_date', t.form.goalDate)] : []),
+					...this.kindFields(v),
 					icon,
 					this.categoryChecks(v.kind === 'goal', t.form.noneMeansAll),
 				],
@@ -163,7 +161,7 @@ export class Dashboard {
 				if (file) await this.app.workspace.getLeaf(false).openFile(file);
 			},
 		};
-		const tabs = folder === 'wallets' ? this.walletCategoriesPage() : undefined;
+		const tabs = folder === 'wallets' ? this.editWalletPage() : undefined;
 		new FormModal(this.plugin, t.form.titles[folder], create, ...(tabs ? [tabs] : [])).open();
 	}
 
@@ -194,35 +192,99 @@ export class Dashboard {
 		}
 	}
 
-	/** Second tab of the wallet modal: choose a wallet, then switch its categories on or off (D-002). */
-	private walletCategoriesPage(): Page | undefined {
+	/** Rows only a credit card or a savings goal has (shared by both wallet tabs). */
+	private kindFields(v: EntityFields): Field[] {
 		const s = this.snap;
-		const wallets = walletChoices(s, 'income');
+		const num = (key: string, label: string): Field => ({ key, label, type: 'number' });
+		if (v.kind === 'credit') {
+			const basic = walletChoices(s, 'expense').filter((c) => s.wallets[c.name]?.kind === 'basic' && c.name !== v.__self);
+			return [
+				num('statement_day', t.form.statementDay),
+				num('payment_day', t.form.paymentDay),
+				{ key: 'pay_from', label: t.form.payFrom, type: 'pick', choices: basic, placeholder: t.pickWallet, empty: t.noWallets },
+				num('credit_limit', t.form.creditLimit),
+			];
+		}
+		if (v.kind === 'goal') return [num('goal_amount', t.form.goalAmount), { key: 'goal_date', label: t.form.goalDate, type: 'date' }];
+		return [];
+	}
+
+	/** Second tab of the wallet modal: edit an existing wallet, or move money out of it. */
+	private editWalletPage(): Page | undefined {
+		const s = this.snap;
+		const settings = this.plugin.settings;
+		const wallets = Object.values(s.wallets)
+			.filter((w) => !w.archived)
+			.map((w) => [w.name, w.icon ? `${w.icon} ${w.name}` : w.name] as const);
 		if (!wallets.length) return undefined;
-		const defaults = (name: string) => {
+		const used = (name: string) => s.transactions.some((x) => x.wallet === name || x.toWallet === name);
+		const load = (v: EntityFields, name: string) => {
 			const w = s.wallets[name];
-			if (!w) return [];
-			if (w.categories.length) return [...w.categories];
-			return Object.values(s.categories).filter((c) => !c.archived && (w.kind !== 'goal' || c.kind === 'income')).map((c) => c.name);
+			if (!w) return;
+			for (const k of Object.keys(v)) delete v[k];
+			Object.assign(v, {
+				__self: name,
+				wallet: name,
+				name,
+				kind: w.kind,
+				currency: w.currency,
+				opening_balance: w.openingBalance,
+				opening_date: w.openingDate,
+				balance: walletBalance(w, s.transactions),
+				icon: w.icon,
+				statement_day: w.statementDay,
+				payment_day: w.paymentDay,
+				pay_from: w.payFrom,
+				credit_limit: w.creditLimit,
+				goal_amount: w.goalAmount,
+				goal_date: w.goalDate,
+				categories: w.categories.length
+					? [...w.categories]
+					: Object.values(s.categories)
+							.filter((c) => !c.archived && (w.kind !== 'goal' || c.kind === 'income'))
+							.map((c) => c.name),
+			});
 		};
-		let loaded = '';
+		const values: EntityFields = {};
+		load(values, wallets[0]![0]);
 		return {
-			label: t.tiles.walletCategories,
-			values: { wallet: wallets[0]?.name },
+			label: t.form.editWalletTab,
+			values,
 			fields: (v) => {
-				const name = String(v.wallet);
-				// A newly selected wallet starts from its own list.
-				if (name !== loaded) {
-					v.categories = defaults(name);
-					loaded = name;
-				}
+				if (v.wallet !== undefined && v.wallet !== v.__self) load(v, String(v.wallet));
+				const self = String(v.__self);
+				const fixed = used(self);
+				const w = s.wallets[self];
 				return [
-					{ key: 'wallet', label: t.wallet, type: 'select', options: Object.fromEntries(wallets.map((c) => [c.name, c.label])) },
-					this.categoryChecks(s.wallets[name]?.kind === 'goal', t.form.noneMeansAll),
+					{ key: 'wallet', label: t.wallet, type: 'select', options: Object.fromEntries(wallets) },
+					{ key: 'name', label: t.form.name, type: 'text' },
+					...(fixed
+						? []
+						: ([
+								{ key: 'kind', label: t.form.kind, type: 'select', options: t.form.walletKinds },
+								{ key: 'currency', label: t.form.currency, type: 'select', options: Object.fromEntries(settings.currencies.map((c) => [c.code, c.code])) },
+							] as Field[])),
+					{ key: 'balance', label: t.form.currentBalance, type: 'number', desc: fixed && w ? `${w.currency} · ${t.form.fixedOnceUsed(t.form.walletKinds[w.kind] ?? w.kind)}` : String(v.currency) },
+					{ key: 'icon', label: t.form.icon, type: 'text' },
+					...this.kindFields(v),
+					this.categoryChecks(v.kind === 'goal', t.form.noneMeansAll),
 				];
 			},
-			submit: ({ wallet, categories }) => this.plugin.writer.setWalletCategories(String(wallet), Array.isArray(categories) ? categories : []),
-			onDone: () => new Notice(t.saved(loaded, t.tiles.walletCategories)),
+			submit: ({ __self, wallet: _w, name, balance, ...fields }) => {
+				if (fields.kind === 'goal' && Array.isArray(fields.categories)) fields.categories = fields.categories.filter((c) => s.categories[c]?.kind === 'income');
+				return this.plugin.writer.updateWallet(String(__self), {
+					newName: typeof name === 'string' ? name : undefined,
+					fields,
+					balance: typeof balance === 'number' ? balance : undefined,
+				});
+			},
+			onDone: (path) => new Notice(t.saved(path.split('/').pop()?.replace(/\.md$/, '') ?? path, t.form.editWalletTab)),
+			actions: [
+				{
+					label: t.tiles.transferOut,
+					run: (v) => this.plugin.openAddModal({ type: 'transfer', wallet: String(v.__self), date: todayLocal() }),
+				},
+			],
 		};
 	}
 

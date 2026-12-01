@@ -50,3 +50,12 @@ export function resolveLinks(app: App, paths: TanePaths, fm: Record<string, unkn
 export function linkTo(app: App, target: TFile, sourcePath: string): string {
 	return app.metadataCache.fileToLinktext(target, sourcePath, true);
 }
+
+/** `[[Old]]`, `[[path/Old]]`, `[[Old|alias]]` → `[[newLink]]` (alias kept); lists item by item; anything else unchanged. */
+export function relinked(value: unknown, oldName: string, newLink: string): unknown {
+	if (Array.isArray(value)) return value.map((v) => relinked(v, oldName, newLink));
+	const text = linkText(value);
+	if (text === undefined || text.split('/').pop() !== oldName) return value;
+	const alias = /\|([^\]]*)\]\]\s*$/.exec(String(value))?.[1];
+	return alias === undefined ? `[[${newLink}]]` : `[[${newLink}|${alias}]]`;
+}
