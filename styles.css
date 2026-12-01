@@ -250,6 +250,44 @@
 	text-align: right;
 }
 
+/* Dashboard modal (⊕) */
+.tane-dashboard-heading {
+	margin: var(--size-4-3) 0 var(--size-4-2);
+	color: var(--text-muted);
+}
+
+.tane-dashboard {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--size-4-2);
+}
+
+.is-mobile .tane-dashboard {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tane-dashboard .tane-tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--size-4-1);
+	height: auto;
+	min-height: 72px;
+	padding: var(--size-4-2);
+	border-radius: var(--radius-m);
+	white-space: normal;
+}
+
+.tane-tile-icon {
+	color: var(--tane-accent);
+}
+
+.tane-tile-label {
+	font-size: var(--font-ui-small);
+	text-align: center;
+}
+
 @media (prefers-contrast: more) {
 	.tane-card {
 		border: 1px solid var(--background-modifier-border);

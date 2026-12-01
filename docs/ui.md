@@ -6,7 +6,9 @@ Tane is a plugin, not an app inside Obsidian (D-018). It adds a few surfaces bui
 
 | Surface | Obsidian API | Content |
 | --- | --- | --- |
+| Dashboard | `Modal` (⊕ ribbon icon) | Tiles for everything you add, and a few tools; see below (D-020) |
 | Add transaction | `Modal` | One form for logging; see below |
+| Creation forms | `Modal` with `Setting` rows | New wallet, category, person, recurring item, budget, exchange rate |
 | Pickers | `SuggestModal` / `FuzzySuggestModal` | Wallet, category, person: type to filter, like the quick switcher |
 | Overview panel | `ItemView` in the right sidebar | Left to spend today, period income / spending / balance, budgets with pace, to-review box, needs-review list, recurring items due soon |
 | Code blocks | `registerMarkdownCodeBlockProcessor('tane')` | The same widgets embedded in any note, e.g. a daily note or a dashboard |
@@ -15,12 +17,12 @@ Tane is a plugin, not an app inside Obsidian (D-018). It adds a few surfaces bui
 | Status bar (desktop) | `addStatusBarItem` | Left to spend today; click opens the panel |
 | Settings | `PluginSettingTab` | All settings, sections with `setHeading()` |
 
-A transaction, wallet, category or person is opened and edited as its note, with Obsidian's properties editor. Tane does not have its own edit screens. Wallet, category and person notes can embed a ` ```tane wallet ` (or `category`, `person`) block to show balance and history.
+A transaction, wallet, category or person is opened and edited as its note, with Obsidian's properties editor. Tane creates them from short forms (§ Dashboard) but has no edit screens of its own. Wallet, category and person notes can embed a ` ```tane wallet ` (or `category`, `person`) block to show balance and history.
 
 ## Opening the add-transaction modal
 
 - Command "Add transaction" (command palette; the user can pin it to the mobile toolbar).
-- Ribbon icon.
+- The Transaction tile in the dashboard (⊕ ribbon icon).
 - `obsidian://tane?amount=1280&merchant=Lawson&wallet=PayPay` (iOS Shortcuts, widgets, Back Tap). Every parameter is optional and pre-fills the form.
 - A button inside the overview panel and the `today` code block.
 
@@ -46,6 +48,17 @@ A transaction, wallet, category or person is opened and edited as its note, with
 - Amount accepts simple sums (`1280+300`) later (M6), not in version 1.0 if time is short.
 - On iPhone Obsidian shows a modal full screen; the focused field must stay visible above the keyboard.
 
+## Dashboard
+
+The ⊕ ribbon icon and the command "Open Tane dashboard" open a modal with a grid of tiles (4 per row on desktop, 2 on a phone):
+
+- **Add**: Transaction, Transfer (the add-transaction modal), Wallet, Category, Budget, Person, Recurring.
+- **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
+
+Wallet, category, person and recurring forms (`src/ui/form-modal.ts`) ask only the required properties; rows change with the choice (a credit card adds statement day, payment day and paid-from wallet; a savings goal adds amount and date; a transfer adds the receiving wallet). Save validates with `src/core/entities.ts` (the parsers plus the cross-note rules) and writes through `Writer.createEntity`; a refused write keeps the form open with the reason. On success the new note opens so the rest (icon, aliases, order, wallet categories) is edited with the properties editor. A recurring item gets a new `RC-` id and `next = start`.
+
+Budget: pick an expense category, then enter its budget per period in the base currency; empty removes it.
+
 ## Code blocks
 
 ````
@@ -60,7 +73,7 @@ The overview panel shows, top to bottom: today, review, upcoming, period, budget
 
 ## Commands
 
-Add transaction · Open Tane overview · Edit transaction (when a transaction note is open; saving it also clears `review`) · Export transactions to CSV (`<root>/exports/`) · Fetch exchange rates now · Recompute base amounts from the rate table (asks first) · Create missing bases.
+Add transaction · Open Tane dashboard · Open Tane overview · Edit transaction (when a transaction note is open; saving it also clears `review`) · Export transactions to CSV (`<root>/exports/`) · Fetch exchange rates now · Recompute base amounts from the rate table (asks first) · Create missing bases.
 
 Known gap: the settings tab is in English only; everything else follows the language setting.
 

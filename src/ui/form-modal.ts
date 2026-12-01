@@ -1,0 +1,119 @@
+import { Modal, Setting } from 'obsidian';
+import type { Choice } from '../core/choices';
+import type { EntityFields } from '../core/entities';
+import type TanePlugin from '../main';
+import type { WriteResult } from '../data/writer';
+import { t } from './i18n';
+import { ChoicePicker } from './pickers';
+
+export type Field =
+	| { key: string; label: string; type: 'text' | 'number' | 'date'; desc?: string }
+	| { key: string; label: string; type: 'select'; options: Record<string, string> }
+	| { key: string; label: string; type: 'pick'; choices: Choice[]; placeholder: string; empty: string };
+
+/** "152,000" → 152000; empty → undefined; anything else stays text so the parser names the problem. */
+function numberValue(v: string): number | string | undefined {
+	const s = v.trim().replace(/[,\s]/g, '');
+	if (s === '') return undefined;
+	return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : v;
+}
+
+/**
+ * A small form built from `Setting` rows (docs/ui.md § Dashboard). `fields` is called on every
+ * render so a choice (wallet kind, type) can change which rows show. Saving goes through `submit`,
+ * which calls the writer; a refused write keeps the form open with the reason.
+ */
+export class FormModal extends Modal {
+	private errorEl: HTMLElement | undefined;
+	private saving = false;
+
+	constructor(
+		private readonly plugin: TanePlugin,
+		private readonly title: string,
+		private readonly values: EntityFields,
+		private readonly fields: (v: EntityFields) => Field[],
+		private readonly submit: (v: EntityFields) => Promise<WriteResult>,
+		private readonly onDone: (path: string) => unknown,
+	) {
+		super(plugin.app);
+	}
+
+	onOpen(): void {
+		this.setTitle(this.title);
+		this.modalEl.addClass('tane-form');
+		this.scope.register([], 'Enter', () => {
+			void this.save();
+			return false;
+		});
+		this.render(true);
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+
+	private render(focus = false): void {
+		const el = this.contentEl;
+		const v = this.values;
+		el.empty();
+		let first: HTMLInputElement | undefined;
+		for (const f of this.fields(v)) {
+			const row = new Setting(el).setName(f.label);
+			const current = v[f.key] === undefined ? '' : String(v[f.key]);
+			if (f.type === 'select') {
+				row.addDropdown((dd) =>
+					dd
+						.addOptions(f.options)
+						.setValue(current)
+						.onChange((x) => {
+							v[f.key] = x || undefined;
+							this.render();
+						}),
+				);
+			} else if (f.type === 'pick') {
+				const shown = f.choices.find((c) => c.name === current)?.label ?? (current || t.choose);
+				row.addButton((b) =>
+					b.setButtonText(shown).onClick(() =>
+						new ChoicePicker(this.app, f.choices, f.placeholder, f.empty, (x) => {
+							v[f.key] = x;
+							this.render();
+						}).open(),
+					),
+				);
+				if (current) row.addExtraButton((b) => b.setIcon('x').setTooltip(t.clear).onClick(() => {
+					v[f.key] = undefined;
+					this.render();
+				}));
+			} else {
+				if (f.desc) row.setDesc(f.desc);
+				row.addText((text) => {
+					first ??= text.inputEl;
+					if (f.type === 'date') text.inputEl.type = 'date';
+					if (f.type === 'number') text.inputEl.inputMode = 'decimal';
+					text.setValue(current).onChange((x) => (v[f.key] = f.type === 'number' ? numberValue(x) : x.trim() || undefined));
+				});
+			}
+		}
+		this.errorEl = el.createDiv({ cls: 'tane-error' });
+		new Setting(el).addButton((b) => b.setButtonText(t.save).setCta().onClick(() => void this.save()));
+		if (focus) first?.focus();
+	}
+
+	private async save(): Promise<void> {
+		if (this.saving) return;
+		this.saving = true;
+		try {
+			const r = await this.submit({ ...this.values });
+			if (!r.ok) {
+				this.errorEl?.setText(r.problems.join(' · '));
+				return;
+			}
+			this.close();
+			await this.onDone(r.path);
+		} catch (e) {
+			await this.plugin.log(`save ${this.title}`, e);
+		} finally {
+			this.saving = false;
+		}
+	}
+}

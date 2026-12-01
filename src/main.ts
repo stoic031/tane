@@ -14,6 +14,7 @@ import { TaneSettingTab } from './settings';
 import { AddTransactionModal } from './ui/add-modal';
 import { registerCodeBlocks } from './ui/codeblock';
 import { ConfirmModal } from './ui/confirm';
+import { DashboardModal } from './ui/dashboard-modal';
 import { setStrings, t } from './ui/i18n';
 import { registerLedger } from './ui/ledger-view';
 import { OverviewView, VIEW_TYPE_OVERVIEW } from './ui/panel';
@@ -39,9 +40,10 @@ export default class TanePlugin extends Plugin {
 		registerLedger(this);
 
 		this.addRibbonIcon('wallet', t.openOverview, () => void this.activateView());
-		this.addRibbonIcon('plus-circle', t.addTransaction, () => this.openAddModal({ type: 'expense', date: todayLocal() }));
+		this.addRibbonIcon('plus-circle', t.openDashboard, () => new DashboardModal(this).open());
 
 		this.addCommand({ id: 'add-transaction', name: t.addTransaction, callback: () => this.openAddModal({ type: 'expense', date: todayLocal() }) });
+		this.addCommand({ id: 'open-dashboard', name: t.openDashboard, callback: () => new DashboardModal(this).open() });
 		this.addCommand({ id: 'open', name: t.openOverview, callback: () => void this.activateView() });
 		this.addCommand({
 			id: 'edit-transaction',
