@@ -8,7 +8,7 @@ Tane is a plugin, not an app inside Obsidian (D-018). It adds a few surfaces bui
 | --- | --- | --- |
 | Add transaction | `Modal` | One form for logging; see below |
 | Creation forms | `Modal` with `Setting` rows | New wallet, category, person, recurring item, budget, exchange rate |
-| Budget screen | In the Tane panel | Period tabs, half-circle gauge, totals, budgets of the period (§ Budgets, D-021) |
+| Budget, wallet and category screens | In the Tane panel | Tabs for what exists, a headline (gauge or net worth), a create button and tappable cards that open an edit modal (§ Budgets, § Wallets and categories) |
 | Pickers | `SuggestModal` / `FuzzySuggestModal` | Wallet, category, person: type to filter, like the quick switcher |
 | Tane panel | `ItemView` in the right sidebar | Dashboard tiles first (§ Dashboard); the Summary tile shows left to spend today, period income / spending / balance, budgets with pace, to-review box, needs-review list, recurring items due soon (D-020) |
 | Code blocks | `registerMarkdownCodeBlockProcessor('tane')` | The same widgets embedded in any note, e.g. a daily note or a dashboard |
@@ -52,7 +52,7 @@ A transaction, wallet, category or person is opened and edited as its note, with
 
 The Tane panel in the right sidebar is always there as a sidebar tab (created on startup if missing) and opens on a grid of tiles, two per row:
 
-- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet and Category (two tabs each: Create, Edit), Budget (opens the budget screen in the panel), Person, Recurring.
+- **Add**: Summary (switches the panel to the overview widgets; ← goes back), Transaction, Transfer (the add-transaction modal), Wallet, Category and Budget (each opens its screen in the panel, § Wallets and categories, § Budgets), Person, Recurring.
 - **Tools**: Exchange rate (manual rate, like in settings), Fetch rates, Export CSV, Settings.
 
 The panel keeps its screen when it re-renders on a new snapshot.
@@ -61,14 +61,22 @@ Wallet, category, person and recurring forms (`src/ui/form-modal.ts`) ask only t
 
 Categories are shared; each wallet switches on the ones it uses (D-002, like the old spreadsheet):
 
-- Edit wallet (second tab of the Wallet modal): a wallet dropdown, then name, kind and currency (only while the wallet has no transactions), current balance, icon, the kind's own fields (credit: statement day, payment day, paid from, credit limit; goal: amount and date) and one toggle per category, grouped Expense / Income (income only for a goal wallet). Category toggles start from the wallet's list, or every category when the list is empty; saving writes the full list, and all off removes it (every category again).
+- Edit wallet (tap a wallet card): name, kind and currency (only while the wallet has no transactions), current balance, icon, the kind's own fields (credit: statement day, payment day, paid from, credit limit; goal: amount and date) and one toggle per category, grouped Expense / Income (income only for a goal wallet). Category toggles start from the wallet's list, or every category when the list is empty; saving writes the full list, and all off removes it (every category again).
   - A new balance is written as `opening_balance` while the wallet has no transactions, otherwise as an `adjust` transaction of the difference dated today.
   - A new name renames the note (`fileManager.renameFile`) and rewrites `wallet`, `to_wallet` and `pay_from` links in Tane notes that still point to the old name, so it works even with Obsidian's "Automatically update internal links" off.
   - "Transfer to another wallet" closes the form and opens the add-transaction modal as a transfer from that wallet.
 - The new-wallet form has the same toggles (none on: every category).
 - The new-category form has an icon field and "Used by wallets": the wallets that have a list and accept the kind, all on. Wallets with no list already use every category.
 
-Edit category (second tab of the Category modal): a category dropdown, then name, parent and icon. The kind never changes. The parent row lists top-level categories of the same kind (✕ makes it top level) and is hidden when the category has children (two levels at most). A new name renames the note and rewrites `category`, `parent` and wallet `categories` links in Tane notes that still use the old name.
+Edit category (tap a category card): name, parent and icon. The kind never changes. The parent row lists top-level categories of the same kind (✕ makes it top level) and is hidden when the category has children (two levels at most). A new name renames the note and rewrites `category`, `parent` and wallet `categories` links in Tane notes that still use the old name.
+
+## Wallets and categories
+
+The Wallet and Category tiles switch the panel to a list screen (← goes back), built like the budget screen (`src/ui/screens.ts`, shared pieces in `src/ui/cards.ts`):
+
+- Wallets: tabs for the wallet kinds in use (Basic, Credit card, Savings goal; no tab row with one kind), net worth in the base currency (and the second currency) as the headline, "Create wallet", then one card per wallet sorted by `order` then name: badge (icon), name, kind · currency, balance in the wallet's currency (red when negative). Credit cards add "Still to pay" and a bar against the credit limit; goal wallets add progress and a bar.
+- Categories: tabs Expense / Income (only kinds in use), a half circle split by top-level category for this calendar month (seven largest plus "Other", with a legend) and the month's total in the middle, "Create category", then cards with children indented under their parent: badge, name, how many wallets use it, this month's amount (children included on a parent).
+- Tapping a card opens the edit form in a modal; Create opens the creation form.
 
 ## Budgets
 

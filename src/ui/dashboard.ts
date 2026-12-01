@@ -21,7 +21,7 @@ export class Dashboard {
 
 	constructor(
 		private readonly plugin: TanePlugin,
-		private readonly show: (screen: 'summary' | 'budgets') => void,
+		private readonly show: (screen: 'summary' | 'budgets' | 'wallets' | 'categories') => void,
 	) {}
 
 	private get app() {
@@ -36,11 +36,11 @@ export class Dashboard {
 			{ icon: 'layout-dashboard', label: t.tiles.summary, run: () => this.show('summary') },
 			{ icon: 'receipt', label: t.tiles.transaction, run: tx('expense') },
 			{ icon: 'arrow-left-right', label: t.tiles.transfer, run: tx('transfer') },
-			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.entity('wallets') },
-			{ icon: 'tag', label: t.tiles.category, run: () => this.entity('categories') },
+			{ icon: 'wallet', label: t.tiles.wallet, run: () => this.show('wallets') },
+			{ icon: 'tag', label: t.tiles.category, run: () => this.show('categories') },
 			{ icon: 'gauge', label: t.tiles.budget, run: () => this.show('budgets') },
-			{ icon: 'user', label: t.tiles.person, run: () => this.entity('people') },
-			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.entity('recurring') },
+			{ icon: 'user', label: t.tiles.person, run: () => this.openCreate('people') },
+			{ icon: 'repeat', label: t.tiles.recurring, run: () => this.openCreate('recurring') },
 		]);
 		this.section(t.toolsSection, [
 			{ icon: 'banknote', label: t.tiles.rate, run: () => this.rate() },
@@ -66,7 +66,8 @@ export class Dashboard {
 	}
 
 	/** New wallet, category, person or recurring note; required fields only, then the note opens. */
-	private entity(folder: Exclude<EntityFolder, 'budgets'>): void {
+	/** New wallet, category, person or recurring note in its own modal. */
+	openCreate(folder: Exclude<EntityFolder, 'budgets'>): void {
 		const s = this.snap;
 		const settings = this.plugin.settings;
 		const name: Field = { key: 'name', label: t.form.name, type: 'text' };
@@ -157,8 +158,7 @@ export class Dashboard {
 				if (file) await this.app.workspace.getLeaf(false).openFile(file);
 			},
 		};
-		const tabs = folder === 'wallets' ? this.editWalletPage() : folder === 'categories' ? this.editCategoryPage() : undefined;
-		new FormModal(this.plugin, t.form.titles[folder], create, ...(tabs ? [tabs] : [])).open();
+		new FormModal(this.plugin, t.form.titles[folder], create).open();
 	}
 
 	/** Expense and income toggles; a goal wallet only gets income. */
@@ -189,29 +189,38 @@ export class Dashboard {
 	}
 
 	/** Second tab of the category modal: name, parent and icon; the kind never changes. */
-	private editCategoryPage(): Page | undefined {
+	/** Edit one category (name, parent, icon) in a modal. */
+	openEditCategory(name: string): void {
+		const page = this.editCategoryPage(name);
+		if (page) new FormModal(this.plugin, `${t.form.editTab} · ${name}`, page).open();
+	}
+
+	/** Edit one wallet in a modal, with "Transfer to another wallet". */
+	openEditWallet(name: string): void {
+		const page = this.editWalletPage(name);
+		if (page) new FormModal(this.plugin, `${t.form.editTab} · ${name}`, page).open();
+	}
+
+	private editCategoryPage(preset: string): Page | undefined {
 		const s = this.snap;
-		const all = [...categoryChoices(s, undefined, 'expense'), ...categoryChoices(s, undefined, 'income')];
-		if (!all.length) return undefined;
+		if (!s.categories[preset]) return undefined;
 		const load = (v: EntityFields, name: string) => {
 			const c = s.categories[name];
 			if (!c) return;
 			for (const k of Object.keys(v)) delete v[k];
-			Object.assign(v, { __self: name, category: name, name, parent: c.parent, icon: c.icon });
+			Object.assign(v, { __self: name, name, parent: c.parent, icon: c.icon });
 		};
 		const values: EntityFields = {};
-		load(values, all[0]!.name);
+		load(values, preset);
 		return {
 			label: t.form.editTab,
 			values,
 			fields: (v) => {
-				if (v.category !== undefined && v.category !== v.__self) load(v, String(v.category));
 				const self = String(v.__self);
 				const c = s.categories[self];
 				const hasChildren = Object.values(s.categories).some((x) => x.parent === self);
 				const parents = c ? categoryChoices(s, undefined, c.kind).filter((x) => x.name !== self && !s.categories[x.name]?.parent) : [];
 				return [
-					{ key: 'category', label: t.category, type: 'select', options: Object.fromEntries(all.map((x) => [x.name, x.label])) },
 					{ key: 'name', label: t.form.name, type: 'text' },
 					...(hasChildren ? [] : [{ key: 'parent', label: t.form.parent, type: 'pick', choices: parents, placeholder: t.pickCategory, empty: t.noCategories } as Field]),
 					{ key: 'icon', label: t.form.icon, type: 'text' },
@@ -245,13 +254,10 @@ export class Dashboard {
 	}
 
 	/** Second tab of the wallet modal: edit an existing wallet, or move money out of it. */
-	private editWalletPage(): Page | undefined {
+	private editWalletPage(preset: string): Page | undefined {
 		const s = this.snap;
 		const settings = this.plugin.settings;
-		const wallets = Object.values(s.wallets)
-			.filter((w) => !w.archived)
-			.map((w) => [w.name, w.icon ? `${w.icon} ${w.name}` : w.name] as const);
-		if (!wallets.length) return undefined;
+		if (!s.wallets[preset]) return undefined;
 		const used = (name: string) => s.transactions.some((x) => x.wallet === name || x.toWallet === name);
 		const load = (v: EntityFields, name: string) => {
 			const w = s.wallets[name];
@@ -259,7 +265,6 @@ export class Dashboard {
 			for (const k of Object.keys(v)) delete v[k];
 			Object.assign(v, {
 				__self: name,
-				wallet: name,
 				name,
 				kind: w.kind,
 				currency: w.currency,
@@ -281,17 +286,15 @@ export class Dashboard {
 			});
 		};
 		const values: EntityFields = {};
-		load(values, wallets[0]![0]);
+		load(values, preset);
 		return {
 			label: t.form.editTab,
 			values,
 			fields: (v) => {
-				if (v.wallet !== undefined && v.wallet !== v.__self) load(v, String(v.wallet));
 				const self = String(v.__self);
 				const fixed = used(self);
 				const w = s.wallets[self];
 				return [
-					{ key: 'wallet', label: t.wallet, type: 'select', options: Object.fromEntries(wallets) },
 					{ key: 'name', label: t.form.name, type: 'text' },
 					...(fixed
 						? []
@@ -305,7 +308,7 @@ export class Dashboard {
 					this.categoryChecks(v.kind === 'goal', t.form.noneMeansAll),
 				];
 			},
-			submit: ({ __self, wallet: _w, name, balance, ...fields }) => {
+			submit: ({ __self, name, balance, ...fields }) => {
 				if (fields.kind === 'goal' && Array.isArray(fields.categories)) fields.categories = fields.categories.filter((c) => s.categories[c]?.kind === 'income');
 				return this.plugin.writer.updateWallet(String(__self), {
 					newName: typeof name === 'string' ? name : undefined,

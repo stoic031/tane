@@ -192,6 +192,14 @@ export const ja: Strings = {
 		repeats: '繰り返し',
 		allWallets: '未選択: すべてのウォレット',
 	},
+	screens: {
+		categories: 'カテゴリ',
+		createWallet: 'ウォレットを作成',
+		createCategory: 'カテゴリを作成',
+		thisMonth: '今月',
+		other: 'その他',
+		usedBy: (n) => `${n} 個のウォレットで使用`,
+	},
 	clear: 'クリア',
 	created: (name) => `${name} を作成しました`,
 };

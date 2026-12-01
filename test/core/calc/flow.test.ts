@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cashflowPeriods, categorySpending, periodFlow, savedInPeriod, spendingByCategory } from '../../../src/core/calc/flow';
-import { periodByKey } from '../../../src/core/period';
+import { calendarRange, periodByKey } from '../../../src/core/period';
 import { c, t, w } from './helpers';
 
 const p = periodByKey('2026-11', 25); // 2026-10-25 .. 2026-11-24
@@ -60,5 +60,25 @@ describe('cashflowPeriods', () => {
 		expect(r.map((x) => x.key)).toEqual(['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
 		expect(r[5]).toMatchObject({ income: 300000, spending: 0 });
 		expect(r[1]).toMatchObject({ spending: 1000 });
+	});
+});
+
+describe('income by category (kind = income)', () => {
+	const p = calendarRange('month', '2026-12-02');
+	const cats = { Salary: c('Salary', { kind: 'income' }), Bonus: c('Bonus', { kind: 'income', parent: 'Salary' }), Food: c('Food') };
+	const txs = [
+		t('income', 'Yucho', 250000, { category: 'Salary', date: '2026-12-01' }),
+		t('income', 'Yucho', 50000, { category: 'Bonus', date: '2026-12-02' }),
+		t('expense', 'PayPay', 1280, { category: 'Food', date: '2026-12-02' }),
+	];
+
+	it('spendingByCategory groups salary and its bonus under Salary', () => {
+		expect(spendingByCategory(txs, p, cats, 'income')).toEqual([{ name: 'Salary', amount: 300000 }]);
+		expect(spendingByCategory(txs, p, cats)).toEqual([{ name: 'Food', amount: 1280 }]);
+	});
+
+	it('categorySpending for an income category', () => {
+		expect(categorySpending('Salary', txs, p, cats, 'income')).toBe(300000);
+		expect(categorySpending('Bonus', txs, p, cats, 'income')).toBe(50000);
 	});
 });

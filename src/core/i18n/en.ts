@@ -194,6 +194,14 @@ export const en = {
 		repeats: 'repeats',
 		allWallets: 'None: every wallet',
 	},
+	screens: {
+		categories: 'Categories',
+		createWallet: 'Create wallet',
+		createCategory: 'Create category',
+		thisMonth: 'This month',
+		other: 'Other',
+		usedBy: (n: number) => (n === 1 ? 'Used by 1 wallet' : `Used by ${n} wallets`),
+	},
 	clear: 'Clear',
 	created: (name: string) => `Created ${name}`,
 };

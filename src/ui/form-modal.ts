@@ -20,7 +20,7 @@ function numberValue(v: string): number | string | undefined {
 	return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : v;
 }
 
-/** One form; several pages show as tabs. */
+/** What a form shows and does. */
 export interface Page {
 	label: string;
 	values: EntityFields;
@@ -39,20 +39,12 @@ export interface Page {
 export class FormModal extends Modal {
 	private errorEl: HTMLElement | undefined;
 	private saving = false;
-	private readonly pages: Page[];
-	private active = 0;
-
 	constructor(
 		private readonly plugin: TanePlugin,
 		private readonly title: string,
-		...pages: Page[]
+		private readonly page: Page,
 	) {
 		super(plugin.app);
-		this.pages = pages;
-	}
-
-	private get page(): Page {
-		return this.pages[this.active] ?? this.pages[0]!;
 	}
 
 	private get values(): EntityFields {
@@ -77,18 +69,6 @@ export class FormModal extends Modal {
 		const el = this.contentEl;
 		const v = this.values;
 		el.empty();
-		if (this.pages.length > 1) {
-			const tabs = new Setting(el).setClass('tane-tabs');
-			this.pages.forEach((p, i) =>
-				tabs.addButton((b) => {
-					b.setButtonText(p.label).onClick(() => {
-						this.active = i;
-						this.render(true);
-					});
-					if (i === this.active) b.setCta();
-				}),
-			);
-		}
 		let first: HTMLInputElement | undefined;
 		for (const f of this.page.fields(v)) {
 			if (f.type === 'checks') {

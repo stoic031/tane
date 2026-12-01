@@ -192,6 +192,14 @@ export const vi: Strings = {
 		repeats: 'lặp lại',
 		allWallets: 'Không chọn: mọi ví',
 	},
+	screens: {
+		categories: 'Danh mục',
+		createWallet: 'Tạo ví',
+		createCategory: 'Tạo danh mục',
+		thisMonth: 'Tháng này',
+		other: 'Khác',
+		usedBy: (n) => `${n} ví dùng`,
+	},
 	clear: 'Xoá',
 	created: (name) => `Đã tạo ${name}`,
 };

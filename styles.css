@@ -106,11 +106,6 @@
 	opacity: 0.6;
 }
 
-.tane-budget + .tane-budget {
-	border-top: 1px solid var(--background-modifier-border);
-	padding-top: var(--size-2-2);
-}
-
 .tane-tx {
 	display: flex;
 	align-items: center;
@@ -251,14 +246,14 @@
 }
 
 /* Budget screen: tabs, half-circle gauge, three figures */
-.tane-budget-tabs {
+.tane-screen-tabs {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--size-4-1);
 	margin-bottom: var(--size-4-3);
 }
 
-.tane-budget-tabs button {
+.tane-screen-tabs button {
 	flex: 1;
 	padding-inline: var(--size-4-1);
 }
@@ -320,15 +315,56 @@
 	font-size: var(--font-ui-smaller);
 }
 
-/* Budget cards: badge | name + period | amount left, bar underneath */
-.tane-budget-list {
+/* Panel list screens: headline, segmented gauge, cards (badge | name + subtitle | value, bar underneath) */
+.tane-headline {
+	margin-bottom: var(--size-4-3);
+	text-align: center;
+}
+
+.tane-gauge .tane-gauge-seg {
+	stroke-linecap: butt;
+}
+
+.tane-seg-0 { stroke: var(--color-blue); background: var(--color-blue); }
+.tane-seg-1 { stroke: var(--color-orange); background: var(--color-orange); }
+.tane-seg-2 { stroke: var(--color-green); background: var(--color-green); }
+.tane-seg-3 { stroke: var(--color-purple); background: var(--color-purple); }
+.tane-seg-4 { stroke: var(--color-red); background: var(--color-red); }
+.tane-seg-5 { stroke: var(--color-cyan); background: var(--color-cyan); }
+.tane-seg-6 { stroke: var(--color-yellow); background: var(--color-yellow); }
+.tane-seg-7 { stroke: var(--color-pink); background: var(--color-pink); }
+
+.tane-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--size-4-1) var(--size-4-3);
+	margin-top: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.tane-legend-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-inline-end: var(--size-4-1);
+	border-radius: 50%;
+}
+
+.tane-item.is-child {
+	width: calc(100% - var(--size-4-6));
+	margin-inline-start: var(--size-4-6);
+}
+
+.tane-item-list {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-4-2);
 	margin-top: var(--size-4-3);
 }
 
-.tane-budget-card {
+.tane-item {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
@@ -345,11 +381,11 @@
 	white-space: normal;
 }
 
-.tane-budget-card:hover {
+.tane-item:hover {
 	background: var(--background-modifier-hover);
 }
 
-.tane-budget-card .tane-bar {
+.tane-item .tane-bar {
 	grid-column: 1 / -1;
 }
 
@@ -365,47 +401,36 @@
 	font-size: var(--font-ui-large);
 }
 
-.tane-budget-name {
+.tane-item-name {
 	font-weight: var(--font-semibold);
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
-.tane-budget-sub {
+.tane-item-sub {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
 
-.tane-budget-amount {
+.tane-item-value {
 	text-align: end;
 }
 
-.tane-budget-left {
+.tane-item-main {
 	font-weight: var(--font-semibold);
 	font-variant-numeric: tabular-nums;
 }
 
-.tane-budget-left.is-out {
+.tane-item-main.is-out {
 	color: var(--text-error);
 }
 
-.tane-budget-card.is-warning .tane-badge {
+.tane-item.is-warning .tane-badge {
 	color: var(--text-warning);
 }
 
-.tane-budget-card.is-over .tane-badge {
+.tane-item.is-over .tane-badge {
 	color: var(--text-error);
-}
-
-/* Form tabs */
-.tane-tabs .setting-item-control {
-	display: flex;
-	gap: var(--size-4-2);
-	width: 100%;
-}
-
-.tane-tabs button {
-	flex: 1;
 }
 
 /* Form checklists (wallet categories) */

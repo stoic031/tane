@@ -1,6 +1,7 @@
 import { ItemView, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type TanePlugin from '../main';
-import type { BudgetPeriod } from '../core/types';
+import type { BudgetPeriod, CategoryKind, WalletKind } from '../core/types';
+import { renderCategories, renderWallets } from './screens';
 import { renderBudgets } from './budgets';
 import { Dashboard } from './dashboard';
 import { t } from './i18n';
@@ -10,7 +11,7 @@ import type { WidgetCtx } from './widgets/kit';
 
 export const VIEW_TYPE_OVERVIEW = 'tane-overview';
 
-type Mode = 'dashboard' | 'summary' | 'budgets';
+type Mode = 'dashboard' | 'summary' | 'budgets' | 'wallets' | 'categories';
 
 /**
  * Tane panel in the right sidebar (docs/ui.md § Surfaces): the dashboard first, the summary one tap away.
@@ -19,6 +20,8 @@ type Mode = 'dashboard' | 'summary' | 'budgets';
 export class OverviewView extends ItemView {
 	private mode: Mode = 'dashboard';
 	private budgetTab: BudgetPeriod = 'month';
+	private walletTab: WalletKind = 'basic';
+	private categoryTab: CategoryKind = 'expense';
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -47,16 +50,32 @@ export class OverviewView extends ItemView {
 		const el = this.contentEl;
 		el.empty();
 		el.addClass('tane-panel');
+		const dash = new Dashboard(this.plugin, (m) => this.show(m));
 		if (this.mode === 'dashboard') {
-			new Dashboard(this.plugin, (m) => this.show(m)).render(el);
+			dash.render(el);
 			return;
 		}
 		const header = el.createDiv({ cls: 'tane-panel-header' });
 		const back = header.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': t.back } });
 		setIcon(back, 'arrow-left');
 		back.addEventListener('click', () => this.show('dashboard'));
-		header.createEl('h4', { text: this.mode === 'budgets' ? t.budgets : t.summary });
+		const titles: Record<Exclude<Mode, 'dashboard'>, string> = { summary: t.summary, budgets: t.budgets, wallets: t.wallets, categories: t.screens.categories };
+		header.createEl('h4', { text: titles[this.mode] });
 		const ctx: WidgetCtx = { plugin: this.plugin, snap: this.plugin.index.snapshot, today: todayLocal() };
+		if (this.mode === 'wallets') {
+			renderWallets(el, ctx, dash, this.walletTab, (k) => {
+				this.walletTab = k;
+				this.render();
+			});
+			return;
+		}
+		if (this.mode === 'categories') {
+			renderCategories(el, ctx, dash, this.categoryTab, (k) => {
+				this.categoryTab = k;
+				this.render();
+			});
+			return;
+		}
 		if (this.mode === 'budgets') {
 			renderBudgets(el, ctx, this.budgetTab, (p) => {
 				this.budgetTab = p;
